@@ -1,0 +1,33 @@
+# UDYOG-OS — Madhya Pradesh Statutory Clearances & Approvals Schema Contract
+# File: data/mp/clearances.toml
+#
+# Table Array: [[clearance]]
+# Each [[clearance]] entry represents a regulatory approval, NOC, or registration
+# required to establish and operate an industrial unit in Madhya Pradesh.
+#
+# Field Schema:
+#   id                     : string   - Unique clearance slug (e.g. "mp-pcb-cte")
+#   name                   : string   - Full statutory clearance name
+#   short_name             : string   - Concise display name (e.g. "Consent to Establish")
+#   authority_designation  : string   - Issuing authority designation (e.g. "Regional Officer, MPPCB")
+#   lok_seva_days          : int      - Statutory SLA in days under MP Lok Seva Guarantee Act
+#   prerequisites          : string[] - List of clearance `id`s that must precede this one
+#   document_checklist     : string[] - Required supporting documents
+#   portal_url             : string   - Official single-window / department portal URL
+#   sectors                : string[] - Applicable sectors; empty list [] means applicable to ALL sectors
+#   escalation_designation : string   - Appellate / escalation authority designation
+#   track                  : string   - Enum: "A" | "B" | "C" (parallel execution / priority track)
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[clearance]]
+# id = ""
+# name = ""
+# short_name = ""
+# authority_designation = ""
+# lok_seva_days = 0
+# prerequisites = []
+# document_checklist = []
+# portal_url = ""
+# sectors = []
+# escalation_designation = ""
+# track = "A" # "A" | "B" | "C"

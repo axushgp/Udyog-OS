@@ -1,0 +1,23 @@
+# UDYOG-OS — Madhya Pradesh Logistics & Connectivity Nodes Schema Contract
+# File: data/mp/logistics.toml
+#
+# Table Array: [[node]]
+# Each [[node]] entry represents a major freight, dry port, highway, rail,
+# or expressway logistics node supporting MP industrial corridors.
+#
+# Field Schema:
+#   id    : string - Unique slug identifier (e.g. "icd-pithampur-tihi")
+#   name  : string - Official node name
+#   type  : string - Enum: "ICD" | "NH" | "Rail" | "Expressway"
+#   lat   : float  - Latitude in decimal degrees
+#   lng   : float  - Longitude in decimal degrees
+#   notes : string - Operational notes (capacity, connectivity, customs availability)
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[node]]
+# id = ""
+# name = ""
+# type = "ICD" # "ICD" | "NH" | "Rail" | "Expressway"
+# lat = 0.0
+# lng = 0.0
+# notes = ""

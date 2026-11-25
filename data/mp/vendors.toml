@@ -1,0 +1,29 @@
+# UDYOG-OS — Madhya Pradesh Industrial Vendors & EPC Partners Schema Contract
+# File: data/mp/vendors.toml
+#
+# Table Array: [[vendor]]
+# Each [[vendor]] entry represents a vetted civil, MEP, solar, ETP, logistics,
+# or industrial construction vendor operating in Madhya Pradesh.
+#
+# Field Schema:
+#   id              : string   - Unique slug identifier
+#   trade           : string   - Primary trade / service category (e.g. "PEB & Civil", "ETP/STP", "Solar Rooftop")
+#   name            : string   - Registered company / firm name
+#   location        : string   - City / industrial area base
+#   district        : string   - Primary district
+#   scope           : string   - Enum: "local" | "pan_india"
+#   msme_registered : boolean  - Whether Udyam / MSME registered (true | false)
+#   sector_tags     : string[] - Sectors served (e.g. ["Pharma", "Food Processing"])
+#   contact         : string   - Contact phone, email, or website
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[vendor]]
+# id = ""
+# trade = ""
+# name = ""
+# location = ""
+# district = ""
+# scope = "local" # "local" | "pan_india"
+# msme_registered = false
+# sector_tags = []
+# contact = ""

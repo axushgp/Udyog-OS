@@ -1,0 +1,33 @@
+# UDYOG-OS — Madhya Pradesh Key Dignitaries & Stakeholders Schema Contract
+# File: data/mp/dignitaries.toml
+#
+# Table Array: [[dignitary]]
+# Each [[dignitary]] entry represents a public representative, minister, or senior
+# decision-maker relevant for bhoomi-pujan / inauguration / policy alignment.
+#
+# Field Schema:
+#   id                 : string   - Unique slug identifier
+#   name               : string   - Full name
+#   designation        : string   - Current official portfolio / role
+#   party              : string   - Political affiliation
+#   constituency       : string   - Legislative / Parliamentary constituency
+#   photo_url          : string   - Official portrait URL (empty string if unavailable)
+#   sector_tags        : string[] - Relevant industrial / policy sectors
+#   key_connections    : string[] - Key institutional, ministerial, or industry linkages
+#   recent_actions     : string[] - Recent public initiatives, MoUs, or policy statements
+#   invite_rationale   : string[] - Exactly 3 strategic bullets explaining why to invite/engage
+#   relevant_districts : string[] - Districts where this dignitary holds direct influence
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[dignitary]]
+# id = ""
+# name = ""
+# designation = ""
+# party = ""
+# constituency = ""
+# photo_url = ""
+# sector_tags = []
+# key_connections = []
+# recent_actions = []
+# invite_rationale = ["", "", ""]
+# relevant_districts = []

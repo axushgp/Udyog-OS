@@ -1,0 +1,78 @@
+# UDYOG-OS — Madhya Pradesh Industrial Subsidies & Incentives Schema Contract
+# File: data/mp/subsidies.toml
+#
+# Defines MP Industrial Promotion Policy parameters, district classification tiers,
+# category-wise incentive schedules, sector multipliers, and mega-project thresholds.
+
+[meta]
+policy_name = ""          # string: Official policy title
+effective_from = ""       # string: ISO date (YYYY-MM-DD)
+effective_to = ""         # string: ISO date (YYYY-MM-DD)
+currency = "INR"          # string: Currency code
+notes = ""                # string: Policy applicability notes
+
+[district_categories]
+a = []                    # string[]: Category A (developed) districts
+b = []                    # string[]: Category B (developing) districts
+c = []                    # string[]: Category C (less developed) districts
+backward = []             # string[]: Backward / aspirational districts
+
+[incentives.category_a]
+capex_subsidy_pct = 0.0                   # float: Capital investment assistance (%)
+capex_subsidy_cap_cr = 0.0                # float: Maximum capex subsidy cap (INR Crore)
+electricity_duty_exempt_years = 0         # int: Years of electricity duty exemption
+electricity_tariff_reimburse_pct = 0.0    # float: Power tariff reimbursement (%)
+employment_subsidy_per_worker = 0.0       # float: Monthly/annual subsidy per worker (INR)
+employment_subsidy_duration_years = 0     # int: Duration of employment subsidy (years)
+stamp_duty_exempt_pct = 0.0               # float: Stamp duty & registration exemption (%)
+mandi_tax_exempt_sectors = []             # string[]: Sectors eligible for mandi tax exemption
+interest_subsidy_pct = 0.0                # float: Term-loan interest subsidy (%)
+interest_subsidy_years = 0                # int: Duration of interest subsidy (years)
+
+[incentives.category_b]
+capex_subsidy_pct = 0.0
+capex_subsidy_cap_cr = 0.0
+electricity_duty_exempt_years = 0
+electricity_tariff_reimburse_pct = 0.0
+employment_subsidy_per_worker = 0.0
+employment_subsidy_duration_years = 0
+stamp_duty_exempt_pct = 0.0
+mandi_tax_exempt_sectors = []
+interest_subsidy_pct = 0.0
+interest_subsidy_years = 0
+
+[incentives.category_c]
+capex_subsidy_pct = 0.0
+capex_subsidy_cap_cr = 0.0
+electricity_duty_exempt_years = 0
+electricity_tariff_reimburse_pct = 0.0
+employment_subsidy_per_worker = 0.0
+employment_subsidy_duration_years = 0
+stamp_duty_exempt_pct = 0.0
+mandi_tax_exempt_sectors = []
+interest_subsidy_pct = 0.0
+interest_subsidy_years = 0
+
+[incentives.backward]
+capex_subsidy_pct = 0.0
+capex_subsidy_cap_cr = 0.0
+electricity_duty_exempt_years = 0
+electricity_tariff_reimburse_pct = 0.0
+employment_subsidy_per_worker = 0.0
+employment_subsidy_duration_years = 0
+stamp_duty_exempt_pct = 0.0
+mandi_tax_exempt_sectors = []
+interest_subsidy_pct = 0.0
+interest_subsidy_years = 0
+
+[sector_multipliers]
+# Key-value pairs mapping sector_slug (string) -> multiplier (float), e.g.:
+# food_processing = 1.25
+# textiles = 1.20
+
+[mega_project]
+min_investment_cr = 0.0                   # float: Minimum fixed capital investment (INR Crore)
+min_employment = 0                        # int: Minimum direct employment threshold
+custom_package_eligible = true            # boolean: Eligible for bespoke Cabinet-approved package
+land_rebate_pct = 0.0                     # float: Additional land premium rebate (%)
+notes = ""                                # string: Mega-project eligibility notes

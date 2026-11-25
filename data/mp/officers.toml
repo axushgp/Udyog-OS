@@ -1,0 +1,25 @@
+# UDYOG-OS — Madhya Pradesh District & Nodal Officers Schema Contract
+# File: data/mp/officers.toml
+#
+# Table Array: [[officer]]
+# Each [[officer]] entry represents a district-level or nodal industrial facilitation
+# office (e.g., DIC General Manager, MPIDC Regional Executive Director, Collectorate).
+#
+# Field Schema:
+#   district       : string - District name (e.g. "Indore", "Bhopal", "State-Level")
+#   designation    : string - Official post / designation
+#   office_name    : string - Name of the office / department
+#   office_address : string - Full physical postal address
+#   phone          : string - Official landline / helpline number
+#   email          : string - Official government email address
+#   website        : string - Official portal or directory URL
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[officer]]
+# district = ""
+# designation = ""
+# office_name = ""
+# office_address = ""
+# phone = ""
+# email = ""
+# website = ""

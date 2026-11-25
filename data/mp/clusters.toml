@@ -1,0 +1,19 @@
+# UDYOG-OS — Madhya Pradesh Industrial Clusters & Anchor Ecosystems Schema Contract
+# File: data/mp/clusters.toml
+#
+# Table Array: [[cluster]]
+# Each [[cluster]] entry links an industrial zone (`zone_id` from zones.toml)
+# to its anchor OEMs/manufacturers and shared common infrastructure.
+#
+# Field Schema:
+#   zone_id          : string   - Foreign key matching `id` in zones.toml
+#   anchor_companies : string[] - Major existing anchor companies in the cluster
+#   shared_infra     : string[] - Shared facilities (e.g. "CETP", "Tool Room", "Testing Lab", "Skill Centre")
+#   sector_dominant  : string   - Dominant cluster sector
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[cluster]]
+# zone_id = ""
+# anchor_companies = []
+# shared_infra = []
+# sector_dominant = ""

@@ -1,0 +1,45 @@
+# UDYOG-OS — Madhya Pradesh Industrial Zones Schema Contract
+# File: data/mp/zones.toml
+#
+# Table Array: [[zone]]
+# Each [[zone]] entry represents a notified industrial area, SEZ, MIDC/MPIDC park,
+# or upcoming greenfield industrial corridor in Madhya Pradesh.
+#
+# Field Schema:
+#   id                  : string   - Unique slug identifier (e.g. "pithampur-sez")
+#   name                : string   - Official industrial zone name
+#   district            : string   - District name (e.g. "Dhar")
+#   lat                 : float    - Latitude in decimal degrees
+#   lng                 : float    - Longitude in decimal degrees
+#   zone_type           : string   - Enum: "sez" | "midc" | "upcoming"
+#   sector_dominant     : string   - Primary / anchor sector (e.g. "Auto & EV", "Pharma", "Textiles")
+#   total_area_ha       : float    - Total notified area in hectares
+#   available_area_ha   : float    - Currently allottable land in hectares
+#   land_rate_min       : float    - Minimum allotment rate (INR per sq.m or standard unit)
+#   land_rate_max       : float    - Maximum allotment rate (INR per sq.m or standard unit)
+#   cetp                : boolean  - Common Effluent Treatment Plant available (true | false)
+#   nearest_icd_km      : float    - Distance to nearest Inland Container Depot in km
+#   nearest_icd_name    : string   - Name of nearest ICD (e.g. "ICD Pithampur (Tihi)")
+#   power_substation_km : float    - Distance to nearest dedicated industrial power substation in km
+#   nh_access           : string   - Nearest National Highway / Expressway connectivity
+#   special_features    : string[] - List of key infrastructure / policy highlights
+
+# --- Template Entry (uncomment and populate in Phase 1) ---
+# [[zone]]
+# id = ""
+# name = ""
+# district = ""
+# lat = 0.0
+# lng = 0.0
+# zone_type = "midc" # "sez" | "midc" | "upcoming"
+# sector_dominant = ""
+# total_area_ha = 0.0
+# available_area_ha = 0.0
+# land_rate_min = 0.0
+# land_rate_max = 0.0
+# cetp = false
+# nearest_icd_km = 0.0
+# nearest_icd_name = ""
+# power_substation_km = 0.0
+# nh_access = ""
+# special_features = []
