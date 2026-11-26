@@ -14,12 +14,155 @@
 #   email          : string - Official government email address
 #   website        : string - Official portal or directory URL
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[officer]]
-# district = ""
-# designation = ""
-# office_name = ""
-# office_address = ""
-# phone = ""
-# email = ""
-# website = ""
+[[officer]]
+district = "State-Level"
+designation = "Managing Director, MPIDC"
+office_name = "Madhya Pradesh Industrial Development Corporation (MPIDC) Head Office"
+office_address = "CEDMAP Bhawan, 16-A Arera Hills, Bhopal, MP 462011"
+phone = "0755-2577145"
+email = "md@mpidc.co.in"
+website = "https://invest.mp.gov.in"
+
+[[officer]]
+district = "State-Level"
+designation = "Member Secretary, MPPCB"
+office_name = "Madhya Pradesh Pollution Control Board (MPPCB) Head Office"
+office_address = "Paryavaran Parisar, E-5 Arera Colony, Bhopal, MP 462016"
+phone = "0755-2466191"
+email = "ms-mppcb@mp.gov.in"
+website = "https://mppcb.mp.gov.in"
+
+[[officer]]
+district = "State-Level"
+designation = "Director, Industrial Health & Safety"
+office_name = "Directorate of Industrial Health & Safety (DIHS) Head Office"
+office_address = "New Moti Bungalow, M.G. Road, Indore, MP 452007"
+phone = "0731-2432840"
+email = "dirihs@mp.gov.in"
+website = "https://labour.mp.gov.in"
+
+[[officer]]
+district = "Indore"
+designation = "Executive Director, MPIDC Regional Office Indore"
+office_name = "MPIDC Regional Office, Indore (covers Indore, Dhar/Pithampur & Ujjain belt)"
+office_address = "1st Floor, Atulya IT Park, Khandwa Road, Indore, MP 452001"
+phone = "0731-2972623 / 0731-2974363"
+email = "ed.roind@mpidc.co.in"
+website = "https://invest.mp.gov.in"
+
+[[officer]]
+district = "Indore"
+designation = "General Manager, District Industries Centre (DIC) Indore"
+office_name = "District Trade & Industries Centre (DTIC), Indore"
+office_address = "Industrial Estate, Polo Ground, Indore, MP 452003"
+phone = "0731-2422087"
+email = "gmiind@mp.gov.in"
+website = "https://mpmsme.gov.in"
+
+[[officer]]
+district = "Indore"
+designation = "Joint Director, Town & Country Planning (TNCP) Indore"
+office_name = "Office of Joint Director, Town & Country Planning, Indore"
+office_address = "Housing Board Complex, AB Road, Indore, MP 452001"
+phone = "0731-2556320"
+email = "jdtcpind@mp.gov.in"
+website = "https://mptownplan.gov.in"
+
+[[officer]]
+district = "Dhar"
+designation = "General Manager, District Industries Centre (DIC) Dhar"
+office_name = "District Trade & Industries Centre (DTIC), Dhar"
+office_address = "Udyog Bhawan, Indore-Ahmedabad Road, Dhar, MP 454001"
+phone = "07292-232445"
+email = "gmidha@mp.gov.in"
+website = "https://mpmsme.gov.in"
+
+[[officer]]
+district = "Dhar"
+designation = "Sub-Divisional Magistrate (SDM), Pithampur"
+office_name = "Office of SDM Pithampur (Revenue & Law/Order Facilitation)"
+office_address = "Tehsil & SDM Office Campus, Sector-1, Pithampur, Dist. Dhar, MP 454775"
+phone = "07292-253210"
+email = "sdmpithampur@mp.gov.in"
+website = "https://dhar.nic.in"
+
+[[officer]]
+district = "Dhar"
+designation = "Station House Officer (SHO), Pithampur Sector-1 Police Station"
+office_name = "Pithampur Industrial Area Police Station (Sector 1)"
+office_address = "Mhow-Neemuch Road, Sector-1, Pithampur, Dist. Dhar, MP 454775"
+phone = "07292-253100"
+email = "ps.pithampur@mppolice.gov.in"
+website = "https://dhar.nic.in"
+
+[[officer]]
+district = "Dhar"
+designation = "Regional Officer, MPPCB Pithampur / Dhar"
+office_name = "Madhya Pradesh Pollution Control Board, Regional Office Pithampur"
+office_address = "Plot No. 32, Sector-2, Industrial Area, Pithampur, Dist. Dhar, MP 454775"
+phone = "07292-252360"
+email = "romppcb.pithampur@mp.gov.in"
+website = "https://mppcb.mp.gov.in"
+
+[[officer]]
+district = "Dewas"
+designation = "General Manager, District Industries Centre (DIC) Dewas"
+office_name = "District Trade & Industries Centre (DTIC), Dewas"
+office_address = "A.B. Road, Industrial Area, Dewas, MP 455001"
+phone = "07272-252412"
+email = "gmidew@mp.gov.in"
+website = "https://mpmsme.gov.in"
+
+[[officer]]
+district = "Dewas"
+designation = "Sub-Divisional Magistrate (SDM), Dewas"
+office_name = "Office of SDM & Collectorate, Dewas"
+office_address = "Collectorate Campus, A.B. Road, Dewas, MP 455001"
+phone = "07272-252102"
+email = "dmdewas@nic.in"
+website = "https://dewas.nic.in"
+
+[[officer]]
+district = "Bhopal"
+designation = "Executive Director, MPIDC Regional Office Bhopal"
+office_name = "MPIDC Regional Office, Bhopal (covers Bhopal, Mandideep & Narmadapuram)"
+office_address = "1st Floor, Tawa Complex, Bittan Market, E-5 Arera Colony, Bhopal, MP 462016"
+phone = "0755-2420302"
+email = "ed.robho@mpidc.co.in"
+website = "https://invest.mp.gov.in"
+
+[[officer]]
+district = "Raisen"
+designation = "General Manager, District Industries Centre (DIC) Raisen / Mandideep"
+office_name = "District Trade & Industries Centre (DTIC), Raisen & Mandideep Cell"
+office_address = "Sagar Road, Raisen / Industrial Area Mandideep, Dist. Raisen, MP 462046"
+phone = "07482-222140"
+email = "gmirai@mp.gov.in"
+website = "https://mpmsme.gov.in"
+
+[[officer]]
+district = "Raisen"
+designation = "Sub-Divisional Magistrate (SDM), Goharganj (Mandideep)"
+office_name = "Office of SDM Goharganj — Mandideep Industrial Facilitation"
+office_address = "Tehsil Office Complex, Goharganj, Dist. Raisen, MP 464551"
+phone = "07480-222230"
+email = "sdmgoharganj@mp.gov.in"
+website = "https://raisen.nic.in"
+
+[[officer]]
+district = "Narmadapuram"
+designation = "General Manager, District Industries Centre (DIC) Narmadapuram"
+office_name = "District Trade & Industries Centre (DTIC), Narmadapuram"
+office_address = "Kothi Bazar, Narmadapuram (Hoshangabad), MP 461001"
+phone = "07574-252318"
+email = "gmihos@mp.gov.in"
+website = "https://mpmsme.gov.in"
+
+[[officer]]
+district = "Narmadapuram"
+designation = "Sub-Divisional Magistrate (SDM), Makhan Nagar (Babai)"
+office_name = "Office of SDM Makhan Nagar — Mohasa-Babai Industrial Area"
+office_address = "Tehsil Office, Makhan Nagar (Babai), Dist. Narmadapuram, MP 461661"
+phone = "07574-262210"
+email = "sdmbabai@mp.gov.in"
+website = "https://narmadapuram.nic.in"

@@ -6,7 +6,7 @@
 # required to establish and operate an industrial unit in Madhya Pradesh.
 #
 # Field Schema:
-#   id                     : string   - Unique clearance slug (e.g. "mp-pcb-cte")
+#   id                     : string   - Unique clearance slug (e.g. "cte-mppcb")
 #   name                   : string   - Full statutory clearance name
 #   short_name             : string   - Concise display name (e.g. "Consent to Establish")
 #   authority_designation  : string   - Issuing authority designation (e.g. "Regional Officer, MPPCB")
@@ -18,16 +18,219 @@
 #   escalation_designation : string   - Appellate / escalation authority designation
 #   track                  : string   - Enum: "A" | "B" | "C" (parallel execution / priority track)
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[clearance]]
-# id = ""
-# name = ""
-# short_name = ""
-# authority_designation = ""
-# lok_seva_days = 0
-# prerequisites = []
-# document_checklist = []
-# portal_url = ""
-# sectors = []
-# escalation_designation = ""
-# track = "A" # "A" | "B" | "C"
+[[clearance]]
+id = "mpidc-land-allotment"
+name = "MPIDC Industrial Land Allotment & Lease Deed Execution"
+short_name = "MPIDC Land Allotment"
+authority_designation = "Executive Director, MPIDC Regional Office"
+lok_seva_days = 30
+prerequisites = []
+document_checklist = [
+  "Detailed Project Report (DPR) with land requirement justification",
+  "Board Resolution / Partnership Deed / Authorization Letter",
+  "Certificate of Incorporation / Udyam Registration",
+  "Earnest Money Deposit (EMD) & 25% advance land premium",
+  "Proposed site layout & water/power demand statement"
+]
+portal_url = "https://invest.mp.gov.in"
+sectors = []
+escalation_designation = "Managing Director, MPIDC (Bhopal)"
+track = "A"
+
+[[clearance]]
+id = "msme-udyam"
+name = "MSME Udyam Registration"
+short_name = "MSME Udyam"
+authority_designation = "General Manager, District Industries Centre (DIC) / Ministry of MSME"
+lok_seva_days = 1
+prerequisites = []
+document_checklist = [
+  "Aadhaar number of authorized signatory / proprietor",
+  "PAN of entity",
+  "GSTIN (if applicable)",
+  "Bank account details & NIC 2-digit/5-digit activity code"
+]
+portal_url = "https://udyamregistration.gov.in"
+sectors = []
+escalation_designation = "Industries Commissioner, MSME Department MP"
+track = "A"
+
+[[clearance]]
+id = "clu-tncp"
+name = "Change of Land Use (CLU) & Site Layout Approval (TNCP)"
+short_name = "CLU / Layout (TNCP)"
+authority_designation = "Joint Director, Town & Country Planning (TNCP)"
+lok_seva_days = 30
+prerequisites = ["mpidc-land-allotment"]
+document_checklist = [
+  "Registered Lease Deed / Ownership Khasra & B1-PII extract",
+  "Khasra map & Google Earth geo-referenced site plan",
+  "Proposed site & building layout signed by registered architect",
+  "Approach road width & setback compliance certificate"
+]
+portal_url = "https://mptownplan.gov.in"
+sectors = []
+escalation_designation = "Director, Town & Country Planning, Bhopal"
+track = "A"
+
+[[clearance]]
+id = "ec-moef"
+name = "Environmental Clearance (EC — SEIAA MP / MoEF&CC)"
+short_name = "EC (SEIAA / MoEF)"
+authority_designation = "Member Secretary, MP SEIAA / MoEF&CC"
+lok_seva_days = 105
+prerequisites = ["mpidc-land-allotment"]
+document_checklist = [
+  "Form-1 / Form-1A & Pre-Feasibility Report (PFR)",
+  "Approved Terms of Reference (ToR) & EIA/EMP Report",
+  "Public Hearing proceedings (exempt inside notified industrial areas)",
+  "Land allotment letter & water/effluent balance diagram"
+]
+portal_url = "https://parivesh.nic.in"
+sectors = ["pharma", "bulk_drugs", "chemicals", "metallurgy", "distillery"]
+escalation_designation = "Chairman, SEIAA Madhya Pradesh / MoEF&CC"
+track = "B"
+
+[[clearance]]
+id = "cte-mppcb"
+name = "Consent to Establish (CTE) under Water & Air Acts — MPPCB"
+short_name = "CTE (MPPCB)"
+authority_designation = "Regional Officer / Member Secretary, MPPCB"
+lok_seva_days = 30
+prerequisites = ["mpidc-land-allotment", "clu-tncp"]
+document_checklist = [
+  "Site plan & manufacturing process flow chart with mass balance",
+  "ETP / ZLD / Air Pollution Control Device (APCD) technical design",
+  "Capital investment CA certificate & land possession letter",
+  "CETP membership letter (if located in CETP-served zone)"
+]
+portal_url = "https://mppcb.mp.gov.in"
+sectors = []
+escalation_designation = "Member Secretary, MPPCB (Bhopal)"
+track = "B"
+
+[[clearance]]
+id = "dihs-building-plan"
+name = "Factory Building Plan Approval (DIHS)"
+short_name = "Building Plan (DIHS)"
+authority_designation = "Deputy Director, Directorate of Industrial Health & Safety (DIHS)"
+lok_seva_days = 30
+prerequisites = ["mpidc-land-allotment", "clu-tncp"]
+document_checklist = [
+  "Form-1 application & structural stability certificate",
+  "Factory floor plan, machinery layout, ventilation & emergency exits",
+  "Process flow & hazardous material storage plan",
+  "TNCP layout approval / MPIDC building permission"
+]
+portal_url = "https://invest.mp.gov.in"
+sectors = []
+escalation_designation = "Director, Industrial Health & Safety, Indore"
+track = "A"
+
+[[clearance]]
+id = "ht-power-mppkvvcl"
+name = "HT Industrial Power Connection & Load Sanction (MPPKVVCL / MPMKVVCL)"
+short_name = "HT Power Sanction"
+authority_designation = "Superintending Engineer (O&M / HT), MPPKVVCL / MPMKVVCL"
+lok_seva_days = 30
+prerequisites = ["mpidc-land-allotment"]
+document_checklist = [
+  "Land allotment / lease deed & site map",
+  "Connected load & contract demand calculation (kVA)",
+  "Electrical Inspector drawing approval (for > 11 kV / DG sets)",
+  "Security deposit & line extension estimate payment"
+]
+portal_url = "https://www.mpwz.co.in"
+sectors = []
+escalation_designation = "Chief Engineer, MPPKVVCL / MPMKVVCL"
+track = "B"
+
+[[clearance]]
+id = "fire-noc"
+name = "Provisional & Final Fire Safety NOC"
+short_name = "Fire NOC"
+authority_designation = "Chief Fire Officer / Urban Administration & Development (UADD)"
+lok_seva_days = 15
+prerequisites = ["dihs-building-plan"]
+document_checklist = [
+  "Approved factory building plan with fire hydrant & sprinkler layout",
+  "Fire load calculation & hazardous storage classification",
+  "Firefighting equipment & water storage tank specifications",
+  "Architect / Fire Consultant compliance undertaking"
+]
+portal_url = "https://www.mpurban.gov.in"
+sectors = []
+escalation_designation = "Director, Urban Administration & Development, Bhopal"
+track = "B"
+
+[[clearance]]
+id = "factory-license"
+name = "Factory Registration & License under Factories Act, 1948"
+short_name = "Factory License"
+authority_designation = "Deputy Director / Inspector of Factories, DIHS"
+lok_seva_days = 30
+prerequisites = ["dihs-building-plan", "fire-noc"]
+document_checklist = [
+  "Form-2 application & approved factory building plan",
+  "Structural stability certificate from competent person",
+  "List of Directors / Occupier & Factory Manager appointment",
+  "Challan for prescribed license fee based on HP & worker count"
+]
+portal_url = "https://invest.mp.gov.in"
+sectors = []
+escalation_designation = "Director, Industrial Health & Safety, Indore"
+track = "C"
+
+[[clearance]]
+id = "cto-mppcb"
+name = "Consent to Operate (CTO) under Water & Air Acts — MPPCB"
+short_name = "CTO (MPPCB)"
+authority_designation = "Regional Officer / Member Secretary, MPPCB"
+lok_seva_days = 30
+prerequisites = ["cte-mppcb"]
+document_checklist = [
+  "CTE compliance report & site inspection readiness",
+  "Commissioned ETP / STP / APCD photographs & OCEMS connectivity",
+  "Hazardous waste TSDF agreement (if applicable)",
+  "Baseline stack & effluent lab test report"
+]
+portal_url = "https://mppcb.mp.gov.in"
+sectors = []
+escalation_designation = "Member Secretary, MPPCB (Bhopal)"
+track = "C"
+
+[[clearance]]
+id = "fssai-license"
+name = "FSSAI State / Central Food Manufacturing License"
+short_name = "FSSAI License"
+authority_designation = "Designated Officer, Food & Drug Administration / FSSAI"
+lok_seva_days = 60
+prerequisites = ["factory-license", "cto-mppcb"]
+document_checklist = [
+  "Form-B application & FSMS (Food Safety Management System) plan",
+  "Plant layout, machinery list & water potability test report (NABL)",
+  "Recall plan & list of food categories/products",
+  "Factory License & MPPCB Consent to Operate"
+]
+portal_url = "https://foscos.fssai.gov.in"
+sectors = ["food", "food_processing", "dairy", "beverages"]
+escalation_designation = "Commissioner, Food Safety, Madhya Pradesh"
+track = "C"
+
+[[clearance]]
+id = "drug-mfg-license"
+name = "Drug Manufacturing License (Form 25 / 28) — MP FDA & CDSCO"
+short_name = "Drug Mfg License"
+authority_designation = "Controlling Authority / State Drug Controller, MP FDA"
+lok_seva_days = 60
+prerequisites = ["factory-license", "cto-mppcb"]
+document_checklist = [
+  "Site Master File (SMF) & WHO-GMP compliant HVAC/cleanroom layout",
+  "Approval of Competent Technical Staff (Manufacturing & QA/QC Chemists)",
+  "Master Formula Records (MFR) & stability protocol",
+  "Factory License, Fire NOC & MPPCB CTO"
+]
+portal_url = "https://mpfda.mp.gov.in"
+sectors = ["pharma", "bulk_drugs", "medical_devices"]
+escalation_designation = "Commissioner, Food & Drug Administration, Bhopal"
+track = "C"

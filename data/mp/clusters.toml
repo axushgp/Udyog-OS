@@ -11,9 +11,148 @@
 #   shared_infra     : string[] - Shared facilities (e.g. "CETP", "Tool Room", "Testing Lab", "Skill Centre")
 #   sector_dominant  : string   - Dominant cluster sector
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[cluster]]
-# zone_id = ""
-# anchor_companies = []
-# shared_infra = []
-# sector_dominant = ""
+[[cluster]]
+zone_id = "pithampur-sector-1-2-3"
+anchor_companies = [
+  "VE Commercial Vehicles (Eicher Motors)",
+  "Force Motors Ltd.",
+  "Mahindra Two Wheelers",
+  "Bridgestone India Pvt. Ltd.",
+  "Cummins Technologies India",
+  "SRF Limited"
+]
+shared_infra = [
+  "CETP (Common Effluent Treatment Plant)",
+  "Indo-German Tool Room (IGTR) Extension & Skill Centre",
+  "132 kV / 220 kV Dedicated Industrial Substations",
+  "Hazardous Waste TSDF Access (Pithampur)",
+  "ESI Hospital & Fire Station"
+]
+sector_dominant = "Auto & Engineering"
+
+[[cluster]]
+zone_id = "pithampur-sector-7"
+anchor_companies = [
+  "Case New Holland (CNH Industrial)",
+  "Schaeffler India",
+  "Mahindra & Mahindra (EV/Component Expansion)",
+  "Tata International",
+  "Man Force Trucks"
+]
+shared_infra = [
+  "220 kV GIS Substation",
+  "4-Lane Concrete Internal Road Network",
+  "CETP & Treated Water Distribution Network",
+  "Proximity to NATRAX Automotive Proving Ground",
+  "MPIDC Facilitation & Plug-and-Play Utilities"
+]
+sector_dominant = "Auto, EV & Heavy Engineering"
+
+[[cluster]]
+zone_id = "pithampur-pharma-sez"
+anchor_companies = [
+  "Cipla Limited",
+  "Lupin Limited",
+  "Sun Pharmaceutical Industries",
+  "Viatris (Mylan Laboratories)",
+  "IPCA Laboratories",
+  "Symbiotec Pharmalab"
+]
+shared_infra = [
+  "On-site Customs Office & SEZ Development Commissioner Desk",
+  "Integrated CETP & ZLD Facilitation",
+  "Dual-Feeder Dedicated Power Substation",
+  "Bonded Warehousing & Cold Chain Access",
+  "WHO-GMP / USFDA Ecosystem & Analytical Labs"
+]
+sector_dominant = "Pharma & Formulations"
+
+[[cluster]]
+zone_id = "dewas-industrial-area"
+anchor_companies = [
+  "Tata International (Leather & Footwear)",
+  "Gabriel India Ltd.",
+  "John Deere India",
+  "Sun Pharmaceutical Industries (Dewas)",
+  "Steel Tubes of India",
+  "Raymond Limited (Apparel)"
+]
+shared_infra = [
+  "CETP Dewas (Textile & Tannery/Industrial)",
+  "Narmada-Kshipra Industrial Water Supply",
+  "Broad-Gauge Railhead at Dewas Junction",
+  "DIC & Association of Industries Dewas (AID) Facilitation Centre",
+  "Industrial ITI & Skill Development Centre"
+]
+sector_dominant = "Auto Components, Textiles & Pharma"
+
+[[cluster]]
+zone_id = "sanwer-road-indore"
+anchor_companies = [
+  "Jaideep Ispat & Alloys (Moira Sariya)",
+  "Rajratan Global Wire",
+  "Indore Composite Pvt. Ltd.",
+  "Regional FMCG & Food Processing MSMEs",
+  "Precision Plastics & Packaging Clusters"
+]
+shared_infra = [
+  "Indo-German Tool Room (IGTR) Indore",
+  "NABL Analytical & Calibration Labs",
+  "High-Density Skilled Technician & Engineering Pool",
+  "33 kV / 132 kV Urban-Industrial Power Feeders",
+  "Association of Industries Madhya Pradesh (AIMP) Hub"
+]
+sector_dominant = "Food Processing, Plastics & Light Engineering"
+
+[[cluster]]
+zone_id = "natrax-smart-industrial-park"
+anchor_companies = [
+  "NATRAX (National Automotive Test Tracks)",
+  "Pinnacle Industries (EV & Mobility)",
+  "VECV / Eicher R&D Proving Partners",
+  "Automotive Component & Battery Testing Consortia"
+]
+shared_infra = [
+  "11.3 km High-Speed Automotive Proving Track & Dynamic Platform",
+  "EV Battery & Powertrain Testing Laboratories",
+  "Underground Optical Fiber & Smart Utility Corridors",
+  "Planned ZLD / CETP & Green Buffer Zones",
+  "Direct Access to NH-47 & Delhi-Mumbai Expressway Feeder"
+]
+sector_dominant = "EV, Autonomous Mobility & Auto Testing"
+
+[[cluster]]
+zone_id = "mandideep-industrial-area"
+anchor_companies = [
+  "HEG Limited",
+  "CG Power and Industrial Solutions (Crompton)",
+  "Lupin Limited (Mandideep)",
+  "Vardhman Yarns",
+  "Procter & Gamble (P&G)",
+  "LT Foods (Daawat)"
+]
+shared_infra = [
+  "ICD Mandideep (CONCOR Rail-Linked Dry Port)",
+  "CETP Mandideep",
+  "220 kV Dedicated Industrial Substation",
+  "Kerwa / Narmada Industrial Water Supply",
+  "Central Institute of Petrochemicals Engineering & Technology (CIPET) Bhopal"
+]
+sector_dominant = "Engineering, Electricals & Pharmaceuticals"
+
+[[cluster]]
+zone_id = "mohasa-babai-bulk-drug"
+anchor_companies = [
+  "MP Bulk Drug Park Anchor API Consortia",
+  "Solar Photovoltaic Module & Cell Manufacturers",
+  "Narmada Valley Food & Agro-Processing Units",
+  "Specialty Chemical & Solvent Recovery Units"
+]
+shared_infra = [
+  "Centralised CETP & Zero Liquid Discharge (ZLD) Plant",
+  "Common Steam Generation & Solvent Recovery Facility",
+  "220 kV / 132 kV Dedicated Park Substation",
+  "Abundant Tawa / Narmada Basin Water Allocation",
+  "Proximity to Itarsi Railway Freight Junction (28 km)"
+]
+sector_dominant = "Bulk Drugs (API), Renewable Equipment & Food Processing"

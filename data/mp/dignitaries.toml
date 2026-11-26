@@ -18,16 +18,402 @@
 #   invite_rationale   : string[] - Exactly 3 strategic bullets explaining why to invite/engage
 #   relevant_districts : string[] - Districts where this dignitary holds direct influence
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[dignitary]]
-# id = ""
-# name = ""
-# designation = ""
-# party = ""
-# constituency = ""
-# photo_url = ""
-# sector_tags = []
-# key_connections = []
-# recent_actions = []
-# invite_rationale = ["", "", ""]
-# relevant_districts = []
+[[dignitary]]
+id = "dr-mohan-yadav"
+name = "Dr. Mohan Yadav"
+designation = "Chief Minister & Minister for Industrial Policy and Investment Promotion, Govt. of MP"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Ujjain South"
+photo_url = ""
+sector_tags = ["All Sectors", "Auto & EV", "Pharma", "Textiles", "Food Processing", "Renewable"]
+key_connections = [
+  "Cabinet Committee on Investment Promotion (CCIP) — Chairman",
+  "MPIDC Board & Invest Madhya Pradesh Global Investors Summit",
+  "Ujjain-Indore-Pithampur Metropolitan Growth Corridor"
+]
+recent_actions = [
+  "Led Regional Industry Conclaves across Ujjain, Jabalpur, Gwalior, and Sagar",
+  "Approved bespoke Mega-Project incentive packages and Mohasa-Babai Bulk Drug & Renewable Park expansion",
+  "Retained Industrial Policy & Investment Promotion portfolio directly under CM's Office"
+]
+invite_rationale = [
+  "Direct decision-maker for Mega-Project (> INR 100 Cr) Cabinet-approved BIPA and land rebate packages",
+  "High-visibility Bhoomi Pujan or Commissioning chief guest accelerates inter-departmental utility clearances",
+  "Strong Malwa-Nimar regional focus aligns directly with Indore-Pithampur-Dewas-Ujjain industrial expansion"
+]
+relevant_districts = ["Indore", "Dhar", "Dewas", "Ujjain", "Bhopal", "Raisen", "Narmadapuram"]
+
+[[dignitary]]
+id = "raghwendra-kumar-singh-ias"
+name = "Raghwendra Kumar Singh, IAS"
+designation = "Principal Secretary, Department of Industrial Policy & Investment Promotion (DIPIP)"
+party = "Administrative (IAS)"
+constituency = "State-Level (MP Secretariat)"
+photo_url = ""
+sector_tags = ["Policy", "Mega Projects", "Pharma", "Auto & EV", "Textiles"]
+key_connections = [
+  "Head of DIPIP & Investment Promotion Nodal Secretariat",
+  "Chair of State-Level Empanelled Committee for MPIPP 2023-28 subsidies",
+  "Coordinates MPIDC, MPPCB, and Energy Dept for plug-and-play industrial parks"
+]
+recent_actions = [
+  "Structured sector-specific policy frameworks for EV, Bulk Drugs, and PM MITRA Textile Park",
+  "Streamlined Single-Window Invest MP portal and Lok Seva SLA tracking",
+  "Led investor roadshows for Global Investors Summit (GIS) Bhopal"
+]
+invite_rationale = [
+  "Primary administrative authority for interpreting EFCI, BIPA slabs, and sector multiplier eligibility",
+  "Essential escalation point for multi-agency bottlenecks (TNCP, MPPCB, MPPKVVCL)",
+  "Inclusion in project review/groundbreaking ensures rapid post-allotment disbursement tracking"
+]
+relevant_districts = ["Indore", "Dhar", "Dewas", "Bhopal", "Raisen", "Narmadapuram"]
+
+[[dignitary]]
+id = "chandramauli-shukla-ias"
+name = "Chandramauli Shukla, IAS"
+designation = "Managing Director, Madhya Pradesh Industrial Development Corporation (MPIDC)"
+party = "Administrative (IAS)"
+constituency = "State-Level (MPIDC HQ)"
+photo_url = ""
+sector_tags = ["Land Allotment", "Industrial Parks", "SEZ", "Bulk Drugs", "Logistics"]
+key_connections = [
+  "MPIDC Regional Offices (Indore, Bhopal, Ujjain, Jabalpur, Gwalior)",
+  "Developer of Pithampur Sector 7, NATRAX Smart Park, and Mohasa-Babai Park",
+  "Nodal interface with NICDC, CONCOR, and SEZ Development Commissioner"
+]
+recent_actions = [
+  "Fast-tracked land allotment and utility rollout in Pithampur Sector 7 and Mohasa-Babai",
+  "Oversaw GIS investment MoU conversion and ready-to-allot land bank expansion",
+  "Launched digital GIS-based industrial land bank portal on invest.mp.gov.in"
+]
+invite_rationale = [
+  "Direct executive authority over MPIDC land allotment, lease deed execution, and contiguous parcel carving",
+  "Controls internal park infrastructure timelines (roads, CETP, 132/220 kV substations, water lines)",
+  "Key stakeholder for resolving land premium rebates and possession handover schedules"
+]
+relevant_districts = ["Indore", "Dhar", "Dewas", "Bhopal", "Raisen", "Narmadapuram"]
+
+[[dignitary]]
+id = "kailash-vijayvargiya"
+name = "Kailash Vijayvargiya"
+designation = "Minister of Urban Development & Housing; Parliamentary Affairs, Govt. of MP"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Indore-1"
+photo_url = ""
+sector_tags = ["Urban Infrastructure", "Real Estate & Logistics", "Fire NOC", "MSME"]
+key_connections = [
+  "Urban Administration & Development (UADD) — Fire NOC & Municipal building approvals",
+  "Indore Development Authority (IDA) & Indore Metropolitan Region planning",
+  "Senior Malwa-Nimar political leadership"
+]
+recent_actions = [
+  "Accelerated Indore-Pithampur Economic Corridor & Metro connectivity planning",
+  "Streamlined municipal fire safety and building plan approvals under UADD",
+  "Championed Indore Super Corridor and Sanwer Road urban-industrial infrastructure upgrades"
+]
+invite_rationale = [
+  "Oversees UADD, which governs Fire NOCs and municipal/urban industrial infrastructure",
+  "Strong political anchor in Indore for Sanwer Road, Super Corridor, and Pithampur feeder projects",
+  "Facilitates worker housing, transit, and civic utility integration around industrial clusters"
+]
+relevant_districts = ["Indore", "Dhar", "Dewas"]
+
+[[dignitary]]
+id = "tulsi-ram-silawat"
+name = "Tulsi Ram Silawat"
+designation = "Minister of Water Resources, Govt. of MP"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Sanwer"
+photo_url = ""
+sector_tags = ["Water Supply", "Food Processing", "Light Engineering", "Agri-Business"]
+key_connections = [
+  "Water Resources Department (WRD) — industrial bulk water allocation",
+  "Sanwer Road & Mangliya industrial belt constituency representative",
+  "Narmada-Kshipra Link industrial water augmentation projects"
+]
+recent_actions = [
+  "Reviewed Narmada-Kshipra-Gambhir water allocation for Indore-Pithampur-Dewas industries",
+  "Supported road and drainage upgrades along Sanwer Road and Ujjain-Indore corridor",
+  "Engaged with Indore MSME associations on industrial water tariffs"
+]
+invite_rationale = [
+  "Elected MLA of Sanwer constituency, directly covering Sanwer Road Industrial Cluster",
+  "Controls Water Resources Department clearances for bulk industrial water drawal",
+  "Key local stakeholder for community goodwill, labour hiring, and local civic coordination"
+]
+relevant_districts = ["Indore", "Dewas"]
+
+[[dignitary]]
+id = "jagdish-devda"
+name = "Jagdish Devda"
+designation = "Deputy Chief Minister & Minister of Finance, Commercial Taxes & Planning"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Malhargarh"
+photo_url = ""
+sector_tags = ["Fiscal Incentives", "GST & Stamp Duty", "Mega Projects", "Textiles"]
+key_connections = [
+  "State Finance Department — budgetary release of BIPA & interest subsidies",
+  "Commercial Taxes & Registration Dept — 50-100% stamp duty exemptions",
+  "Cabinet Committee on Investment Promotion (CCIP) member"
+]
+recent_actions = [
+  "Allocated enhanced capital outlay for industrial parks and investment promotion in MP Budget",
+  "Digitized commercial tax and stamp duty exemption workflows for MSMEs",
+  "Supported Malwa industrial corridor expansion and textile park incentives"
+]
+invite_rationale = [
+  "Governs State Finance and Commercial Taxes — crucial for timely BIPA & stamp duty exemption disbursal",
+  "Key Cabinet voice for approving bespoke Mega-Project fiscal packages",
+  "Provides strong fiscal credibility for large debt-financed capex projects"
+]
+relevant_districts = ["Indore", "Dhar", "Dewas", "Bhopal", "Raisen", "Narmadapuram"]
+
+[[dignitary]]
+id = "rajendra-shukla"
+name = "Rajendra Shukla"
+designation = "Deputy Chief Minister & Minister of Public Health & Medical Education"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Rewa"
+photo_url = ""
+sector_tags = ["Pharma", "Medical Devices", "Bulk Drugs", "Healthcare"]
+key_connections = [
+  "MP Food & Drug Administration (MP FDA) — Drug Manufacturing Licenses",
+  "State Cabinet Infrastructure & Industrial Coordination",
+  "MP Medical Supply & Pharma Procurement Ecosystem"
+]
+recent_actions = [
+  "Promoted domestic bulk drug and medical device manufacturing to reduce import dependence",
+  "Reviewed MP FDA regulatory turnaround times under Lok Seva Guarantee Act",
+  "Supported pharma and healthcare-linked industrial investments across MP"
+]
+invite_rationale = [
+  "Oversees Health & MP FDA, directly relevant for Pharma SEZ and Mohasa-Babai Bulk Drug units",
+  "Senior Cabinet leader whose presence elevates high-value pharma/medtech project launches",
+  "Aligns institutional state healthcare demand with local MP pharma manufacturing"
+]
+relevant_districts = ["Dhar", "Raisen", "Narmadapuram", "Bhopal"]
+
+[[dignitary]]
+id = "shankar-lalwani"
+name = "Shankar Lalwani"
+designation = "Member of Parliament (Lok Sabha), Indore"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Indore"
+photo_url = ""
+sector_tags = ["Aviation & Air Cargo", "Rail & Logistics", "IT & Electronics", "MSME"]
+key_connections = [
+  "Airport Advisory Committee — Devi Ahilyabai Holkar International Airport & Air Cargo",
+  "Western Railway Indore-Mhow-Pithampur-Dahod rail line advocacy",
+  "Indore Management Association (IMA) & CII Malwa Chapter"
+]
+recent_actions = [
+  "Pushed expansion of Indore Air Cargo Terminal for pharma and perishable exports",
+  "Advocated for Indore-Pithampur-Dahod rail connectivity and Mhow-Sanawad gauge conversion",
+  "Hosted MSME export & startup conclaves in Indore"
+]
+invite_rationale = [
+  "Key Parliamentary link for Indore Airport Cargo, Railway freight corridors, and Central schemes",
+  "Strong bridge to Indore's business associations (Pithampur Audyogik Sangathan, AIMP)",
+  "Valuable for projects relying on air cargo exports or central PLI scheme coordination"
+]
+relevant_districts = ["Indore", "Dhar"]
+
+[[dignitary]]
+id = "savitri-thakur"
+name = "Savitri Thakur"
+designation = "Union Minister of State (Women & Child Development) & MP, Dhar"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Dhar"
+photo_url = ""
+sector_tags = ["Auto & EV", "Pharma SEZ", "Textiles", "Women Employment"]
+key_connections = [
+  "Parliamentary representative for Pithampur Sectors 1-7, Pharma SEZ & NATRAX",
+  "Union Ministry coordination for PM MITRA Park (Dhar) & central industrial schemes",
+  "Dhar district Disha Committee Chairperson"
+]
+recent_actions = [
+  "Championed PM MITRA Integrated Textile Park in Dhar and Pithampur skill centers",
+  "Reviewed NH-47 (Indore-Ahmedabad) and Pithampur-Dhar highway connectivity",
+  "Promoted women workforce participation in Pithampur pharma and electronics units"
+]
+invite_rationale = [
+  "Sitting Lok Sabha MP for Dhar — direct constituency covers all Pithampur & NATRAX zones",
+  "Union MoS status provides Central-State alignment for PLI, SEZ, and NHAI highway access",
+  "High impact for units emphasizing women employment subsidies and skill development"
+]
+relevant_districts = ["Dhar"]
+
+[[dignitary]]
+id = "neena-vikram-verma"
+name = "Neena Vikram Verma"
+designation = "Member of Legislative Assembly (MLA), Dhar"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Dhar"
+photo_url = ""
+sector_tags = ["Auto & Engineering", "Pharma", "Local Infrastructure"]
+key_connections = [
+  "Dhar-Pithampur local administrative & municipal coordination",
+  "Pithampur Audyogik Sangathan (PAS) local interface",
+  "District Planning Committee, Dhar"
+]
+recent_actions = [
+  "Addressed local road, drainage, and worker civic amenities in Pithampur-Dhar belt",
+  "Supported industrial skill training and local employment drives in Pithampur",
+  "Coordinated with Dhar Collectorate on land acquisition and approach roads"
+]
+invite_rationale = [
+  "Local MLA for Dhar-Pithampur region — essential for smooth ground-level operations",
+  "Facilitates rapid resolution of local municipal, police, and approach-road issues",
+  "Strong local community connect for workforce mobilization and peaceful plant commissioning"
+]
+relevant_districts = ["Dhar"]
+
+[[dignitary]]
+id = "mahendra-singh-solanky"
+name = "Mahendra Singh Solanky"
+designation = "Member of Parliament (Lok Sabha), Dewas-Shajapur"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Dewas"
+photo_url = ""
+sector_tags = ["Auto Components", "Textiles", "Pharma", "Rail Logistics"]
+key_connections = [
+  "Dewas Parliamentary Constituency & Railway Freight / NH-52 coordination",
+  "Dewas District Disha Committee Chairman",
+  "Central Ministry liaison for Dewas industrial modernization"
+]
+recent_actions = [
+  "Advocated for Dewas railway station & freight siding upgrades",
+  "Reviewed NH-52 (Dewas-Indore-Bhopal) highway safety and industrial junctions",
+  "Supported Dewas MSME and leather/textile cluster export promotion"
+]
+invite_rationale = [
+  "Lok Sabha MP representing Dewas Industrial Area (Phase I-III)",
+  "Chairs District Disha Committee, overseeing central infra & highway/rail works in Dewas",
+  "Key ceremonial and policy ally for mid-to-large Dewas manufacturing investments"
+]
+relevant_districts = ["Dewas"]
+
+[[dignitary]]
+id = "gayatri-raje-puar"
+name = "Gayatri Raje Puar"
+designation = "Member of Legislative Assembly (MLA), Dewas"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Dewas"
+photo_url = ""
+sector_tags = ["Auto Components", "MSME", "Urban Infrastructure", "Textiles"]
+key_connections = [
+  "Dewas Municipal Corporation & District Administration",
+  "Association of Industries Dewas (AID) liaison",
+  "Dewas-Ujjain industrial corridor local leadership"
+]
+recent_actions = [
+  "Pushed Narmada-Kshipra water supply augmentation for Dewas city and industrial estate",
+  "Supported street lighting, internal roads, and effluent management in Dewas Phase I-III",
+  "Engaged with Dewas industrialists on local skill development and ITI upgrades"
+]
+invite_rationale = [
+  "Sitting MLA for Dewas city and Dewas Industrial Area",
+  "Direct influence over municipal utilities, water supply, and local civic clearances",
+  "Ensures strong local political backing for plant expansion and Bhoomi Pujan events"
+]
+relevant_districts = ["Dewas"]
+
+[[dignitary]]
+id = "shivraj-singh-chouhan"
+name = "Shivraj Singh Chouhan"
+designation = "Union Minister of Agriculture & Farmers' Welfare; Rural Dev & MP, Vidisha"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Vidisha"
+photo_url = ""
+sector_tags = ["Food Processing", "Agri-Business", "Pharma", "Engineering"]
+key_connections = [
+  "Parliamentary constituency covers Raisen (Mandideep) & Budhni-Narmadapuram belt",
+  "Union Ministry of Agriculture — MoFPI & agri-processing convergence",
+  "Architect of Mandideep & Budhni industrial expansion during 4-term CM tenure"
+]
+recent_actions = [
+  "Launched national agri-value chain and food processing convergence initiatives",
+  "Reviewed infrastructure and rail-road connectivity across Vidisha-Raisen-Narmadapuram",
+  "Championed farm-gate processing and rural industrial employment"
+]
+invite_rationale = [
+  "Lok Sabha MP for Vidisha, which directly encompasses Mandideep (Raisen) industrial belt",
+  "Union Cabinet stature brings unmatched visibility and central agri/food-processing scheme alignment",
+  "Deep institutional ties across Mandideep and Narmadapuram administrative machinery"
+]
+relevant_districts = ["Raisen", "Narmadapuram", "Bhopal"]
+
+[[dignitary]]
+id = "surendra-patwa"
+name = "Surendra Patwa"
+designation = "Member of Legislative Assembly (MLA), Bhojpur (Mandideep)"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Bhojpur"
+photo_url = ""
+sector_tags = ["Engineering", "Electricals", "Pharma", "Textiles"]
+key_connections = [
+  "Mandideep Industrial Association (MIA) local representative",
+  "Raisen District Planning & Administration",
+  "Bhojpur-Mandideep urban-industrial corridor"
+]
+recent_actions = [
+  "Coordinated Mandideep internal road widening and NH-46 traffic decongestion",
+  "Supported CETP operational upgrades and worker ESI hospital facilities in Mandideep",
+  "Facilitated local land and power substation coordination for Phase II/New Area units"
+]
+invite_rationale = [
+  "Sitting MLA of Bhojpur constituency, which directly houses Mandideep Industrial Area",
+  "Primary local elected link for Mandideep Industrial Association and municipal body",
+  "Essential for smooth local labor, transport, and utility coordination in Mandideep"
+]
+relevant_districts = ["Raisen"]
+
+[[dignitary]]
+id = "darshan-singh-choudhary"
+name = "Darshan Singh Choudhary"
+designation = "Member of Parliament (Lok Sabha), Hoshangabad (Narmadapuram)"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Hoshangabad"
+photo_url = ""
+sector_tags = ["Bulk Drugs (API)", "Renewable Energy", "Food Processing", "Rail Logistics"]
+key_connections = [
+  "Parliamentary representative for Mohasa-Babai Industrial Area & Itarsi Junction",
+  "Narmadapuram District Disha Committee Chairman",
+  "Central Ministry coordination for Bulk Drug Park & Solar Manufacturing"
+]
+recent_actions = [
+  "Reviewed progress of Mohasa-Babai Bulk Drug & Renewable Energy Park infrastructure",
+  "Advocated for freight terminal upgrades at Itarsi and Narmadapuram rail corridor",
+  "Promoted agro-based and clean-tech manufacturing in Narmadapuram division"
+]
+invite_rationale = [
+  "Lok Sabha MP for Narmadapuram — directly covers Mohasa-Babai Bulk Drug & Renewable Park",
+  "Helps align Central Dept of Pharmaceuticals (Bulk Drug Park) and MNRE renewable incentives",
+  "Key stakeholder for NH-46 and Itarsi rail freight connectivity"
+]
+relevant_districts = ["Narmadapuram"]
+
+[[dignitary]]
+id = "vijaypal-singh"
+name = "Vijaypal Singh"
+designation = "Member of Legislative Assembly (MLA), Sohagpur (Mohasa-Babai)"
+party = "Bharatiya Janata Party (BJP)"
+constituency = "Sohagpur"
+photo_url = ""
+sector_tags = ["Bulk Drugs (API)", "Renewable Equipment", "Food Processing"]
+key_connections = [
+  "Sohagpur-Babai local revenue & panchayat/municipal administration",
+  "Narmadapuram Collectorate & MPIDC Bhopal RO field coordination",
+  "Local agricultural and industrial workforce network"
+]
+recent_actions = [
+  "Facilitated local community outreach and land readiness for Mohasa-Babai industrial expansion",
+  "Supported SH-22 / NH-46 approach road improvements near Babai",
+  "Promoted local youth ITI training for upcoming solar and pharma units"
+]
+invite_rationale = [
+  "Sitting MLA for Sohagpur constituency, directly covering Mohasa-Babai Industrial Area",
+  "Vital for grassroots community acceptance, especially for chemical/API and renewable plants",
+  "Accelerates local revenue, approach road, and water pipeline Right-of-Way clearances"
+]
+relevant_districts = ["Narmadapuram"]

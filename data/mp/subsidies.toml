@@ -5,74 +5,81 @@
 # category-wise incentive schedules, sector multipliers, and mega-project thresholds.
 
 [meta]
-policy_name = ""          # string: Official policy title
-effective_from = ""       # string: ISO date (YYYY-MM-DD)
-effective_to = ""         # string: ISO date (YYYY-MM-DD)
-currency = "INR"          # string: Currency code
-notes = ""                # string: Policy applicability notes
+policy_name = "Madhya Pradesh Industrial Promotion Policy (MPIPP) 2023-28 & MSME Development Policy"
+effective_from = "2023-04-01"
+effective_to = "2028-03-31"
+currency = "INR"
+notes = "BIPA / CapEx assistance up to 40% of Eligible Fixed Capital Investment (EFCI) in 4-7 annual installments; MSME units eligible for 15-40% CapEx assistance; ETP/ZLD capital subsidy 50% up to INR 5-10 Cr; 5% interest subsidy on term loans; 50-100% stamp duty & electricity duty exemptions for 5-10 years."
 
 [district_categories]
-a = []                    # string[]: Category A (developed) districts
-b = []                    # string[]: Category B (developing) districts
-c = []                    # string[]: Category C (less developed) districts
-backward = []             # string[]: Backward / aspirational districts
+a = ["Indore", "Bhopal", "Gwalior", "Jabalpur"]
+b = ["Dhar", "Dewas", "Raisen", "Ujjain", "Narmadapuram", "Sagar", "Satna", "Rewa", "Chhindwara", "Katni", "Singrauli"]
+c = ["Ratlam", "Sehore", "Vidisha", "Neemuch", "Mandsaur", "Khargone", "Khandwa", "Betul", "Damoh", "Narsinghpur", "Seoni", "Harda"]
+backward = ["Alirajpur", "Jhabua", "Barwani", "Dindori", "Mandla", "Umaria", "Anuppur", "Shahdol", "Sidhi", "Sheopur", "Tikamgarh", "Niwari", "Panna", "Chhatarpur", "Agar Malwa", "Rajgarh", "Ashoknagar", "Guna", "Shivpuri", "Datia", "Morena", "Bhind", "Burhanpur", "Balaghat"]
 
 [incentives.category_a]
-capex_subsidy_pct = 0.0                   # float: Capital investment assistance (%)
-capex_subsidy_cap_cr = 0.0                # float: Maximum capex subsidy cap (INR Crore)
-electricity_duty_exempt_years = 0         # int: Years of electricity duty exemption
-electricity_tariff_reimburse_pct = 0.0    # float: Power tariff reimbursement (%)
-employment_subsidy_per_worker = 0.0       # float: Monthly/annual subsidy per worker (INR)
-employment_subsidy_duration_years = 0     # int: Duration of employment subsidy (years)
-stamp_duty_exempt_pct = 0.0               # float: Stamp duty & registration exemption (%)
-mandi_tax_exempt_sectors = []             # string[]: Sectors eligible for mandi tax exemption
-interest_subsidy_pct = 0.0                # float: Term-loan interest subsidy (%)
-interest_subsidy_years = 0                # int: Duration of interest subsidy (years)
+capex_subsidy_pct = 15.0
+capex_subsidy_cap_cr = 40.0
+electricity_duty_exempt_years = 5
+electricity_tariff_reimburse_pct = 50.0
+employment_subsidy_per_worker = 36000.0
+employment_subsidy_duration_years = 5
+stamp_duty_exempt_pct = 50.0
+mandi_tax_exempt_sectors = ["food_processing", "dairy", "agro_processing"]
+interest_subsidy_pct = 5.0
+interest_subsidy_years = 5
 
 [incentives.category_b]
-capex_subsidy_pct = 0.0
-capex_subsidy_cap_cr = 0.0
-electricity_duty_exempt_years = 0
-electricity_tariff_reimburse_pct = 0.0
-employment_subsidy_per_worker = 0.0
-employment_subsidy_duration_years = 0
-stamp_duty_exempt_pct = 0.0
-mandi_tax_exempt_sectors = []
-interest_subsidy_pct = 0.0
-interest_subsidy_years = 0
+capex_subsidy_pct = 25.0
+capex_subsidy_cap_cr = 75.0
+electricity_duty_exempt_years = 7
+electricity_tariff_reimburse_pct = 75.0
+employment_subsidy_per_worker = 48000.0
+employment_subsidy_duration_years = 5
+stamp_duty_exempt_pct = 75.0
+mandi_tax_exempt_sectors = ["food_processing", "dairy", "agro_processing", "textiles"]
+interest_subsidy_pct = 5.0
+interest_subsidy_years = 5
 
 [incentives.category_c]
-capex_subsidy_pct = 0.0
-capex_subsidy_cap_cr = 0.0
-electricity_duty_exempt_years = 0
-electricity_tariff_reimburse_pct = 0.0
-employment_subsidy_per_worker = 0.0
-employment_subsidy_duration_years = 0
-stamp_duty_exempt_pct = 0.0
-mandi_tax_exempt_sectors = []
-interest_subsidy_pct = 0.0
-interest_subsidy_years = 0
+capex_subsidy_pct = 32.5
+capex_subsidy_cap_cr = 100.0
+electricity_duty_exempt_years = 8
+electricity_tariff_reimburse_pct = 100.0
+employment_subsidy_per_worker = 54000.0
+employment_subsidy_duration_years = 6
+stamp_duty_exempt_pct = 100.0
+mandi_tax_exempt_sectors = ["food_processing", "dairy", "agro_processing", "textiles"]
+interest_subsidy_pct = 5.0
+interest_subsidy_years = 6
 
 [incentives.backward]
-capex_subsidy_pct = 0.0
-capex_subsidy_cap_cr = 0.0
-electricity_duty_exempt_years = 0
-electricity_tariff_reimburse_pct = 0.0
-employment_subsidy_per_worker = 0.0
-employment_subsidy_duration_years = 0
-stamp_duty_exempt_pct = 0.0
-mandi_tax_exempt_sectors = []
-interest_subsidy_pct = 0.0
-interest_subsidy_years = 0
+capex_subsidy_pct = 40.0
+capex_subsidy_cap_cr = 150.0
+electricity_duty_exempt_years = 10
+electricity_tariff_reimburse_pct = 100.0
+employment_subsidy_per_worker = 60000.0
+employment_subsidy_duration_years = 7
+stamp_duty_exempt_pct = 100.0
+mandi_tax_exempt_sectors = ["food_processing", "dairy", "agro_processing", "textiles", "herbal_ayush"]
+interest_subsidy_pct = 5.0
+interest_subsidy_years = 7
 
 [sector_multipliers]
-# Key-value pairs mapping sector_slug (string) -> multiplier (float), e.g.:
-# food_processing = 1.25
-# textiles = 1.20
+pharma = 1.30
+auto = 1.20
+ev = 1.35
+textile = 1.25
+food = 1.25
+logistics = 1.15
+renewable = 1.30
+electronics = 1.30
+defense = 1.25
+general_manufacturing = 1.00
 
 [mega_project]
-min_investment_cr = 0.0                   # float: Minimum fixed capital investment (INR Crore)
-min_employment = 0                        # int: Minimum direct employment threshold
-custom_package_eligible = true            # boolean: Eligible for bespoke Cabinet-approved package
-land_rebate_pct = 0.0                     # float: Additional land premium rebate (%)
-notes = ""                                # string: Mega-project eligibility notes
+min_investment_cr = 100.0
+min_employment = 500
+custom_package_eligible = true
+land_rebate_pct = 25.0
+notes = "Projects with Fixed Capital Investment >= INR 100 Cr (or >= INR 50 Cr in backward/priority sectors) qualify for Mega Project bespoke Cabinet-approved incentive packages, including customized BIPA slabs, up to 25-50% land premium rebate, dedicated HT feeder / water infrastructure support, and ETP/ZLD 50% capital grant up to INR 5-10 Cr."

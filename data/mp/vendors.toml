@@ -16,14 +16,145 @@
 #   sector_tags     : string[] - Sectors served (e.g. ["Pharma", "Food Processing"])
 #   contact         : string   - Contact phone, email, or website
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[vendor]]
-# id = ""
-# trade = ""
-# name = ""
-# location = ""
-# district = ""
-# scope = "local" # "local" | "pan_india"
-# msme_registered = false
-# sector_tags = []
-# contact = ""
+[[vendor]]
+id = "malwa-peb-infra-sanwer"
+trade = "PEB & Industrial Civil"
+name = "Malwa Steel & PEB Structures Pvt. Ltd."
+location = "Sanwer Road Sector-C, Indore"
+district = "Indore"
+scope = "local"
+msme_registered = true
+sector_tags = ["Auto & Engineering", "Logistics", "Food Processing", "Textiles"]
+contact = "+91-731-2721450 | projects@malwapeb.in"
+
+[[vendor]]
+id = "pithampur-infra-civil"
+trade = "PEB & Industrial Civil"
+name = "Narmada Industrial Builders & Engineers"
+location = "Sector-1, Pithampur"
+district = "Dhar"
+scope = "local"
+msme_registered = true
+sector_tags = ["Auto & EV", "Pharma", "Heavy Engineering"]
+contact = "+91-7292-253410 | info@narmadabuilders.co.in"
+
+[[vendor]]
+id = "indore-ht-electricals"
+trade = "HT/LT Electrical & Substation"
+name = "Avantika Power & Switchgear Engineering"
+location = "Sanwer Road Sector-E, Indore"
+district = "Indore"
+scope = "local"
+msme_registered = true
+sector_tags = ["All Sectors", "Auto & EV", "Pharma", "Textiles"]
+contact = "+91-731-4042188 | tenders@avantikapower.in"
+
+[[vendor]]
+id = "dewas-enviro-etp"
+trade = "ETP / STP / ZLD"
+name = "Kshipra Enviro-Tech Systems"
+location = "Industrial Area Phase-II, Dewas"
+district = "Dewas"
+scope = "local"
+msme_registered = true
+sector_tags = ["Pharma", "Bulk Drugs", "Textiles", "Food Processing"]
+contact = "+91-7272-254890 | sales@kshipraenviro.in"
+
+[[vendor]]
+id = "indore-nabl-testing"
+trade = "NABL Environmental & Material Testing Lab"
+name = "Central India Analytical & Calibration Labs"
+location = "Palasia / Sanwer Road, Indore"
+district = "Indore"
+scope = "local"
+msme_registered = true
+sector_tags = ["Pharma", "Food Processing", "Chemicals", "Auto & Engineering"]
+contact = "+91-731-2491122 | lab@centralindialabs.in"
+
+[[vendor]]
+id = "mandideep-mep-fire"
+trade = "Firefighting & MEP Contracting"
+name = "Bhojpur MEP & Fire Safety Engineers"
+location = "Industrial Area Phase-I, Mandideep"
+district = "Raisen"
+scope = "local"
+msme_registered = true
+sector_tags = ["All Sectors", "Electricals", "Pharma", "Engineering"]
+contact = "+91-7480-233540 | contact@bhojpurmep.in"
+
+[[vendor]]
+id = "indore-solar-epc"
+trade = "Solar Rooftop & Open Access"
+name = "Malwa Renewables & Solar EPC Pvt. Ltd."
+location = "Vijay Nagar / Pithampur, Indore"
+district = "Indore"
+scope = "local"
+msme_registered = true
+sector_tags = ["All Sectors", "Textiles", "Auto & EV", "Food Processing"]
+contact = "+91-731-4228900 | epc@malwarenewables.in"
+
+[[vendor]]
+id = "kirby-peb-panindia"
+trade = "PEB & Heavy Steel Structures"
+name = "Kirby Building Systems & Structures India Pvt. Ltd."
+location = "Regional Office: Indore / National"
+district = "Indore"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Auto & EV", "Logistics", "Heavy Engineering", "Renewable"]
+contact = "https://www.kirbyinternational.com | +91-40-30444444"
+
+[[vendor]]
+id = "fabtech-cleanroom-hvac"
+trade = "Cleanroom & Pharma HVAC"
+name = "Fabtech Technologies Cleanrooms Pvt. Ltd."
+location = "Mumbai HQ (Active in Pithampur SEZ)"
+district = "Dhar"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Pharma", "Bulk Drugs", "Medical Devices", "Electronics"]
+contact = "https://www.fabtechcleanrooms.com | info@fabtech.in"
+
+[[vendor]]
+id = "bharat-forge-cnc-bfw"
+trade = "CNC & Precision Machining OEM"
+name = "Bharat Fritz Werner Ltd. (BFW)"
+location = "Bengaluru HQ (MP Service Hub: Pithampur)"
+district = "Dhar"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Auto & EV", "Aerospace", "Defense", "Heavy Engineering"]
+contact = "https://www.bfwindia.com | sales@bfw.co.in"
+
+[[vendor]]
+id = "fanuc-robotics-india"
+trade = "Industrial Robotics & Automation"
+name = "FANUC India Pvt. Ltd."
+location = "Bengaluru HQ (West/Central Zone Support)"
+district = "Dhar"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Auto & EV", "Electronics", "Pharma", "Food Processing"]
+contact = "https://www.fanucindia.com | marketing@fanucindia.com"
+
+[[vendor]]
+id = "godrej-intralogistics"
+trade = "Automated Racking & Intralogistics"
+name = "Godrej Storage Solutions (Godrej & Boyce)"
+location = "Mumbai HQ (Indore / Bhopal Branch)"
+district = "Indore"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Logistics", "FMCG", "Pharma", "Auto & EV"]
+contact = "https://www.godrej.com/storagesolutions | storage@godrej.com"
+
+[[vendor]]
+id = "praj-zld-process"
+trade = "ETP / ZLD & Process Skid OEM"
+name = "Praj Industries Ltd. (ZLD & Bio-Energy Division)"
+location = "Pune HQ (Pan-India EPC)"
+district = "Narmadapuram"
+scope = "pan_india"
+msme_registered = false
+sector_tags = ["Bulk Drugs", "Pharma", "Chemicals", "Food Processing"]
+contact = "https://www.praj.net | info@praj.net"

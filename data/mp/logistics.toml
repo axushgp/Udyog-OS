@@ -6,18 +6,105 @@
 # or expressway logistics node supporting MP industrial corridors.
 #
 # Field Schema:
-#   id    : string - Unique slug identifier (e.g. "icd-pithampur-tihi")
+#   id    : string - Unique slug identifier (e.g. "icd-dhannad-pithampur")
 #   name  : string - Official node name
 #   type  : string - Enum: "ICD" | "NH" | "Rail" | "Expressway"
 #   lat   : float  - Latitude in decimal degrees
 #   lng   : float  - Longitude in decimal degrees
 #   notes : string - Operational notes (capacity, connectivity, customs availability)
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[node]]
-# id = ""
-# name = ""
-# type = "ICD" # "ICD" | "NH" | "Rail" | "Expressway"
-# lat = 0.0
-# lng = 0.0
-# notes = ""
+[[node]]
+id = "icd-dhannad-pithampur"
+name = "ICD Pithampur (Dhannad — CONCOR / Central Warehousing)"
+type = "ICD"
+lat = 22.6345
+lng = 75.6050
+notes = "Primary customs-bonded dry port for Pithampur, Indore & Dewas. Direct rail-linked container handling to JNPT (Mumbai) and Mundra/Pipavav ports; customs clearance, reefer plug-points, and bonded warehousing."
+
+[[node]]
+id = "icd-tihi-pithampur"
+name = "ICD Tihi (Pithampur Rail-Linked Container Terminal)"
+type = "ICD"
+lat = 22.6480
+lng = 75.6890
+notes = "Rail-linked ICD on the Indore-Mhow-Pithampur corridor serving Pithampur Sector 1-3 and Pharma SEZ export containers."
+
+[[node]]
+id = "icd-mandideep"
+name = "ICD Mandideep (CONCOR Dry Port)"
+type = "ICD"
+lat = 23.0890
+lng = 77.5210
+notes = "Customs-bonded Inland Container Depot inside Mandideep Industrial Area with direct broad-gauge rail siding on the Bhopal-Itarsi main trunk line."
+
+[[node]]
+id = "indore-airport-cargo"
+name = "Devi Ahilyabai Holkar International Airport — Air Cargo & Customs Terminal"
+type = "ICD"
+lat = 22.7218
+lng = 75.8011
+notes = "International & domestic air cargo complex with dedicated pharma cold-storage (2-8°C) and customs clearance; 12 km from Sanwer Road and 28 km from Pithampur Pharma SEZ."
+
+[[node]]
+id = "ne4-ratlam-node"
+name = "Delhi-Mumbai Expressway (NE-4) — Ratlam Interchange"
+type = "Expressway"
+lat = 23.3315
+lng = 75.0367
+notes = "8-lane access-controlled expressway node (~115 km from Pithampur via Badnawar-Lebad). Cuts road transit time from Malwa industrial belt to Delhi NCR and JNPT/Vadodara by 40%."
+
+[[node]]
+id = "ne4-jhabua-thamdla-node"
+name = "Delhi-Mumbai Expressway (NE-4) — Thandla / Jhabua Interchange"
+type = "Expressway"
+lat = 23.0050
+lng = 74.5780
+notes = "Western MP expressway feeder connecting NH-47 (Indore-Dhar-Pithampur) directly toward Vadodara, Surat, and JNPT Mumbai."
+
+[[node]]
+id = "nh52-ab-road-corridor"
+name = "NH-52 (Agra-Bombay 6-Lane Industrial Highway)"
+type = "NH"
+lat = 22.8450
+lng = 75.9420
+notes = "Backbone freight spine linking Dewas, Indore (Sanwer Road), and Pithampur/Mhow; connects north to Gwalior/Agra and south to Dhule/Mumbai."
+
+[[node]]
+id = "nh47-indore-ahmedabad"
+name = "NH-47 (Indore-Dhar-Ahmedabad Corridor)"
+type = "NH"
+lat = 22.6150
+lng = 75.5650
+notes = "4-lane highway bordering Pithampur Sector 7, Pharma SEZ, and NATRAX; primary westward freight artery to Gujarat ports (Mundra, Kandla, Hazira)."
+
+[[node]]
+id = "nh46-bhopal-narmadapuram"
+name = "NH-46 (Bhopal-Mandideep-Narmadapuram-Itarsi Corridor)"
+type = "NH"
+lat = 22.9200
+lng = 77.6500
+notes = "4-lane central MP corridor directly serving Mandideep Industrial Area and connecting to Mohasa-Babai and Itarsi freight hub."
+
+[[node]]
+id = "pithampur-tihi-rail-siding"
+name = "Tihi / Pithampur Broad-Gauge Rail Freight Siding"
+type = "Rail"
+lat = 22.6420
+lng = 75.6920
+notes = "Western Railway broad-gauge freight node connecting Pithampur auto/engineering clusters to Indore, Ratlam, and Mumbai."
+
+[[node]]
+id = "dewas-rail-freight"
+name = "Dewas Junction — Rail Freight & Goods Shed"
+type = "Rail"
+lat = 22.9625
+lng = 76.0485
+notes = "Western Railway broad-gauge junction on the Indore-Ujjain-Bhopal corridor, supporting bulk steel, agri, and industrial parcel movement."
+
+[[node]]
+id = "itarsi-rail-freight-hub"
+name = "Itarsi Junction — Central India Rail Freight Hub"
+type = "Rail"
+lat = 22.6080
+lng = 77.7660
+notes = "One of India's largest railway junctions (North-South & East-West trunk crossing), 28 km from Mohasa-Babai Bulk Drug & Renewable Park."

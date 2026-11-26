@@ -15,31 +15,211 @@
 #   sector_dominant     : string   - Primary / anchor sector (e.g. "Auto & EV", "Pharma", "Textiles")
 #   total_area_ha       : float    - Total notified area in hectares
 #   available_area_ha   : float    - Currently allottable land in hectares
-#   land_rate_min       : float    - Minimum allotment rate (INR per sq.m or standard unit)
-#   land_rate_max       : float    - Maximum allotment rate (INR per sq.m or standard unit)
+#   land_rate_min       : float    - Minimum allotment rate (INR per sq.m)
+#   land_rate_max       : float    - Maximum allotment rate (INR per sq.m)
 #   cetp                : boolean  - Common Effluent Treatment Plant available (true | false)
 #   nearest_icd_km      : float    - Distance to nearest Inland Container Depot in km
-#   nearest_icd_name    : string   - Name of nearest ICD (e.g. "ICD Pithampur (Tihi)")
+#   nearest_icd_name    : string   - Name of nearest ICD (e.g. "ICD Pithampur (Dhannad)")
 #   power_substation_km : float    - Distance to nearest dedicated industrial power substation in km
 #   nh_access           : string   - Nearest National Highway / Expressway connectivity
 #   special_features    : string[] - List of key infrastructure / policy highlights
 
-# --- Template Entry (uncomment and populate in Phase 1) ---
-# [[zone]]
-# id = ""
-# name = ""
-# district = ""
-# lat = 0.0
-# lng = 0.0
-# zone_type = "midc" # "sez" | "midc" | "upcoming"
-# sector_dominant = ""
-# total_area_ha = 0.0
-# available_area_ha = 0.0
-# land_rate_min = 0.0
-# land_rate_max = 0.0
-# cetp = false
-# nearest_icd_km = 0.0
-# nearest_icd_name = ""
-# power_substation_km = 0.0
-# nh_access = ""
-# special_features = []
+[[zone]]
+id = "pithampur-sector-1-2-3"
+name = "Pithampur Industrial Area (Sector 1, 2 & 3)"
+district = "Dhar"
+lat = 22.6126
+lng = 75.6768
+zone_type = "midc"
+sector_dominant = "Auto & Engineering"
+total_area_ha = 2150.0
+available_area_ha = 42.5
+land_rate_min = 1850.0
+land_rate_max = 3200.0
+cetp = true
+nearest_icd_km = 12.5
+nearest_icd_name = "ICD Pithampur (Dhannad / Tihi)"
+power_substation_km = 1.5
+nh_access = "NH-52 (AB Road) & Mhow-Neemuch SH-31"
+special_features = [
+  "Detroit of India — mature Tier-1/Tier-2 automotive & OEM supplier ecosystem",
+  "Dedicated MPIDC water supply from Narmada-Kshipra & Karam pipelines",
+  "132 kV / 220 kV dedicated industrial power substations",
+  "Operational CETP and hazardous waste TSDF access nearby",
+  "Direct rail freight connectivity via Tihi / Mhow / Indore"
+]
+
+[[zone]]
+id = "pithampur-sector-7"
+name = "Pithampur Sector 7 (Smart Industrial Park Expansion)"
+district = "Dhar"
+lat = 22.5890
+lng = 75.6350
+zone_type = "midc"
+sector_dominant = "Auto, EV & Heavy Engineering"
+total_area_ha = 1180.0
+available_area_ha = 215.0
+land_rate_min = 2100.0
+land_rate_max = 3500.0
+cetp = true
+nearest_icd_km = 8.5
+nearest_icd_name = "ICD Pithampur (Dhannad)"
+power_substation_km = 2.0
+nh_access = "NH-47 (Indore-Ahmedabad) & NH-52 Corridor"
+special_features = [
+  "Large contiguous land parcels (5 to 50+ acres) for mega-projects",
+  "Plug-and-play internal 4-lane concrete roads and storm-water drains",
+  "Dedicated 220 kV / 132 kV GIS substation infrastructure",
+  "Proximity to NATRAX automotive proving ground",
+  "Eligible for MPIPP 2023-28 Category B + Auto/EV sector multipliers"
+]
+
+[[zone]]
+id = "pithampur-pharma-sez"
+name = "Indore Special Economic Zone (Pithampur Pharma & Multi-Product SEZ)"
+district = "Dhar"
+lat = 22.6255
+lng = 75.6410
+zone_type = "sez"
+sector_dominant = "Pharma & Formulations"
+total_area_ha = 1113.0
+available_area_ha = 68.0
+land_rate_min = 2400.0
+land_rate_max = 3800.0
+cetp = true
+nearest_icd_km = 7.0
+nearest_icd_name = "ICD Pithampur (Tihi / Dhannad)"
+power_substation_km = 1.0
+nh_access = "NH-47 (Indore-Ahmedabad) & NH-52"
+special_features = [
+  "Notified SEZ with customs office on-site and single-window SEZ DC clearance",
+  "USFDA / WHO-GMP compliant pharma export cluster (Cipla, Lupin, Sun Pharma)",
+  "Dual-power feeder reliability and dedicated treated water supply",
+  "Integrated CETP and zero-liquid-discharge (ZLD) facilitation",
+  "28 km from Devi Ahilyabai Holkar International Airport (Indore)"
+]
+
+[[zone]]
+id = "dewas-industrial-area"
+name = "Dewas Industrial Area (Phase I, II & III)"
+district = "Dewas"
+lat = 22.9676
+lng = 76.0534
+zone_type = "midc"
+sector_dominant = "Auto Components, Textiles & Pharma"
+total_area_ha = 1420.0
+available_area_ha = 85.0
+land_rate_min = 950.0
+land_rate_max = 2100.0
+cetp = true
+nearest_icd_km = 48.0
+nearest_icd_name = "ICD Pithampur (Dhannad)"
+power_substation_km = 1.8
+nh_access = "NH-52 (Agra-Bombay Road) & NH-86"
+special_features = [
+  "Competitive base land rate (INR 250-300+ base + development charges)",
+  "Established ecosystem in leather, auto components, steel tubes, and pharma",
+  "Direct broad-gauge railhead at Dewas Junction (Indore-Ujjain-Bhopal line)",
+  "Operational CETP and industrial water supply from Narmada / Kshipra",
+  "35 km from Indore Airport via 6-lane AB Road (NH-52)"
+]
+
+[[zone]]
+id = "sanwer-road-indore"
+name = "Sanwer Road Industrial Cluster (Sector A–F)"
+district = "Indore"
+lat = 22.7712
+lng = 75.8475
+zone_type = "midc"
+sector_dominant = "Food Processing, Plastics & Light Engineering"
+total_area_ha = 640.0
+available_area_ha = 14.0
+land_rate_min = 3200.0
+land_rate_max = 5500.0
+cetp = false
+nearest_icd_km = 28.0
+nearest_icd_name = "ICD Pithampur (Dhannad)"
+power_substation_km = 1.2
+nh_access = "NH-52, Indore Super Corridor & Ujjain Road (SH-27)"
+special_features = [
+  "Prime urban-adjacent MSME cluster inside Indore Municipal limits",
+  "Dense availability of skilled technicians, tool rooms, and NABL labs",
+  "12 km from Devi Ahilyabai Holkar Airport and Indore Railway Station",
+  "Ideal for food processing, packaging, precision machining, and electronics",
+  "Note: No centralized CETP — suited for white/green/non-effluent orange units"
+]
+
+[[zone]]
+id = "natrax-smart-industrial-park"
+name = "Smart Industrial Park (NATRAX Belt), Pithampur"
+district = "Dhar"
+lat = 22.5785
+lng = 75.6095
+zone_type = "upcoming"
+sector_dominant = "EV, Autonomous Mobility & Auto Testing"
+total_area_ha = 1200.0
+available_area_ha = 480.0
+land_rate_min = 2200.0
+land_rate_max = 3400.0
+cetp = true
+nearest_icd_km = 6.5
+nearest_icd_name = "ICD Pithampur (Dhannad)"
+power_substation_km = 2.5
+nh_access = "NH-47 (Indore-Ahmedabad) & Delhi-Mumbai Expressway Feeder"
+special_features = [
+  "Adjacent to NATRAX — Asia's longest high-speed automotive proving track (11.3 km)",
+  "Planned plug-and-play EV battery, powertrain, and R&D testing ecosystem",
+  "Direct feeder access to Delhi-Mumbai Expressway (NE-4) via Ratlam/Jhabua",
+  "Underground utility corridors, optical fiber ducting, and smart street lighting",
+  "100% green-zone buffer and dedicated ZLD/CETP provisions"
+]
+
+[[zone]]
+id = "mandideep-industrial-area"
+name = "Mandideep Industrial Area (Phase I, II & New Area)"
+district = "Raisen"
+lat = 23.0956
+lng = 77.5150
+zone_type = "midc"
+sector_dominant = "Engineering, Electricals & Pharmaceuticals"
+total_area_ha = 1650.0
+available_area_ha = 110.0
+land_rate_min = 1150.0
+land_rate_max = 2450.0
+cetp = true
+nearest_icd_km = 18.0
+nearest_icd_name = "ICD Mandideep (CONCOR)"
+power_substation_km = 1.5
+nh_access = "NH-46 (Bhopal-Narmadapuram 4-Lane Highway)"
+special_features = [
+  "20 km south of Bhopal capital region with strong administrative access",
+  "On-site CONCOR Inland Container Depot (ICD Mandideep) with rail siding",
+  "Home to HEG, Crompton Greaves, Lupin, Vardhman, and P&G",
+  "Dedicated 220 kV substation and industrial water from Kerwa/Narmada",
+  "Category B district incentives under MPIPP 2023-28 (Raisen district)"
+]
+
+[[zone]]
+id = "mohasa-babai-bulk-drug"
+name = "Mohasa-Babai Industrial Area & Bulk Drug / Renewable Park"
+district = "Narmadapuram"
+lat = 22.7155
+lng = 77.9340
+zone_type = "upcoming"
+sector_dominant = "Bulk Drugs (API), Renewable Equipment & Food Processing"
+total_area_ha = 920.0
+available_area_ha = 610.0
+land_rate_min = 810.0
+land_rate_max = 1175.0
+cetp = true
+nearest_icd_km = 62.0
+nearest_icd_name = "ICD Mandideep (CONCOR) / Itarsi Freight Junction"
+power_substation_km = 1.0
+nh_access = "NH-46 & State Highway 22 (Narmadapuram-Pipariya)"
+special_features = [
+  "Ultra-competitive land pricing: INR 250/sq.m base + INR 560-925/sq.m dev charges",
+  "Dedicated Bulk Drug / API & Renewable Energy Manufacturing Park zones",
+  "Abundant industrial water allocation from Tawa / Narmada basin",
+  "Centralised steam, ZLD/CETP, solvent recovery, and hazardous waste facilities planned",
+  "28 km from Itarsi — one of India's largest central railway freight junctions"
+]
