@@ -17,6 +17,7 @@ import {
   ZONE_COLORS,
   ZONE_RGB,
   parseZonesResponse,
+  resolveZoneId,
   zonesToGeoJSON,
   type IndustrialZone,
   type ZoneCategory,
@@ -209,11 +210,11 @@ export default function MapPage() {
     else mapRef.current?.flyTo({ ...view, duration: 1400, curve: 1.5 });
   }
 
-  // Deep-link support: /map?zone=pithampur-pharma-sez
+  // Deep-link support: /map?zone=pithampur-pharma-sez or /map?zone=MPIDC-PTH-SEC3
   useEffect(() => {
     const targetId = searchParams.get("zone");
     if (!targetId) return;
-    const match = zones.find((z) => z.id === targetId);
+    const match = resolveZoneId(zones, targetId);
     if (match) {
       selectZone(match);
       setSearchParams({}, { replace: true });
@@ -224,7 +225,7 @@ export default function MapPage() {
   const layers: Layer[] = useMemo(() => [
     new GeoJsonLayer<ZoneFeature["properties"]>({
       id: "mp-industrial-zones",
-      data: geojson as unknown as Parameters<typeof GeoJsonLayer>[0]["data"],
+      data: geojson as unknown as ConstructorParameters<typeof GeoJsonLayer>[0]["data"],
       pickable: true,
       stroked: true,
       filled: true,

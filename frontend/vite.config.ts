@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 
 // The app is built into the Python package and served by FastAPI at /, so running
-// Kal Aana never needs Node. In development, `pnpm dev` proxies the API to `kalaana serve`.
+// UDYOG-OS never needs Node. In development, `pnpm dev` proxies the API to `uvicorn udyogos.web:app`.
 /** Preload the two fonts every page opens with (Newsreader for headlines, Inter for text, Latin subsets), so the
  *  headline doesn't wait for the stylesheet to be parsed before its font starts downloading. */
 function preloadFonts(): Plugin {
@@ -23,12 +23,10 @@ export default defineConfig({
   base: "/",
   plugins: [react(), tailwindcss(), preloadFonts()],
   build: {
-    // Into the Python package by default; a separate static host (Cloudflare) builds into dist/ instead.
-    outDir: process.env.VITE_OUT_DIR ?? "../kalaana/static/app",
+    // Into the Python package by default; a separate static host builds into dist/ instead.
+    outDir: process.env.VITE_OUT_DIR ?? "../udyogos/static/app",
     emptyOutDir: true,
     chunkSizeWarningLimit: 2200,
-    // The framework in its own files: they change far less often than the app, so a returning visitor keeps them
-    // cached across redeploys and only fetches the app's own code again.
     rollupOptions: {
       output: {
         manualChunks: (id) => /node_modules\/(react|react-dom|scheduler)\//.test(id) ? "react"
@@ -37,5 +35,5 @@ export default defineConfig({
       },
     },
   },
-  server: { proxy: { "/api": process.env.KALAANA_API ?? "http://127.0.0.1:8000" } },
+  server: { proxy: { "/api": process.env.UDYOGOS_API ?? "http://127.0.0.1:8000" } },
 });

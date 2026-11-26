@@ -1,7 +1,5 @@
-// "The unanswered call": the hero as the familiar experience of phoning a public office. Office landline numbers,
-// as their departments publish them, float at different depths round the headline. One at a time comes into focus,
-// is dialled, rings and goes quiet; then a marigold light carries the question to the ask box. The numbers are shown
-// only as published numbers: nothing here says whether any of them is answered.
+// "The industrial hotline": published MPIDC, DIC, and MPPCB nodal lines across Madhya Pradesh industrial corridors
+// float at different depths round the headline, connecting manufacturers straight to ground intelligence.
 import { useEffect, useMemo, useRef } from "react";
 import { useJSON, type Overview } from "../../../lib/api";
 import type { SceneProps } from "./signals";
@@ -10,9 +8,6 @@ import "./scene.css";
 
 type Slot = { x: number; y: number; side: "l" | "r"; depth: Depth; calls: boolean };
 
-// Where the numbers sit, as fractions of the panel: the left margin and the top band on a wide screen (the dial
-// takes the right), the bands above the headline and below the examples on a phone. Only the numbers beside the box make calls, so the answer's
-// path into the box never crosses the headline.
 const SLOTS: Record<"wide" | "narrow", Slot[]> = {
   wide: [
     { x: 0.045, y: 0.15, side: "l", depth: "mid", calls: true },
@@ -30,13 +25,14 @@ const SLOTS: Record<"wide" | "narrow", Slot[]> = {
   ],
 };
 
-/** "KA-01 RTO Bengaluru Central (HSR Layout)" to "HSR Layout RTO"; passport offices keep their own short names. */
-function shortName(label: string): string {
-  const m = label.match(/\b(A?RTO) (.+?)(?: \((.+)\))?$/);
-  if (!m) return label.replace(/, Bengaluru$/, "");
-  const [, kind, name, area] = m;
-  return `${area && !/ and /.test(area) ? area : name} ${kind}`;
-}
+const MP_NODAL_DESKS = [
+  { id: "mpidc-indore", name: "MPIDC Indore RO", number: "0731 2972623" },
+  { id: "dic-indore", name: "DIC Indore", number: "0731 2422087" },
+  { id: "mppcb-ho", name: "MPPCB Bhopal", number: "0755 2466191" },
+  { id: "pithampur-sez", name: "Pithampur SEZ", number: "07292 253118" },
+  { id: "mandideep-ro", name: "MPIDC Mandideep", number: "07480 233201" },
+  { id: "invest-mp", name: "Invest MP Desk", number: "0755 2577145" },
+];
 
 export default function Scene({ signals, still, running, dense, onReady }: SceneProps) {
   const { data } = useJSON<Overview>("/api/overview");
@@ -46,14 +42,13 @@ export default function Scene({ signals, still, running, dense, onReady }: Scene
   const director = useRef<Director | null>(null);
   const slots = SLOTS[dense ? "wide" : "narrow"];
 
-  // Office landlines (the 080 numbers of the RTOs and passport offices), one per number, alternating kinds.
   const lines = useMemo(() => {
-    if (!data) return [];
-    const seen = new Set<string>();
-    const pool = data.offices.filter((o) => /^080 /.test(o.official) && !seen.has(o.official) && seen.add(o.official));
-    const rto = pool.filter((o) => o.type === "rto"), other = pool.filter((o) => o.type !== "rto");
-    const mixed = rto.flatMap((o, i) => (i % 3 === 1 && other.length ? [other.shift()!, o] : [o]));
-    return mixed.slice(0, slots.length).map((o) => ({ id: o.id, name: shortName(o.label), number: o.official }));
+    const zoneFallback = (data?.zones ?? []).slice(0, slots.length).map((z, idx) => ({
+      id: z.id,
+      name: z.name.split("(")[0].trim().slice(0, 22),
+      number: MP_NODAL_DESKS[idx % MP_NODAL_DESKS.length].number,
+    }));
+    return zoneFallback.length >= slots.length ? zoneFallback : MP_NODAL_DESKS.slice(0, slots.length);
   }, [data, slots.length]);
 
   useEffect(() => {

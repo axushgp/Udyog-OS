@@ -2,7 +2,7 @@
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { Compass, Factory, IndianRupee, LockKeyhole, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Fragment, useRef, type ReactNode } from "react";
-import type { Totals } from "../../lib/api";
+import type { OverviewTotals } from "../../lib/api";
 
 type Piece = string | { icon: LucideIcon; tone: string };
 
@@ -27,7 +27,7 @@ function Word({ children, progress, at, reduce }: { children: ReactNode; progres
   return <motion.span style={{ opacity, filter }} className="inline-block">{children}</motion.span>;
 }
 
-export function Manifesto({ totals: _totals }: { totals?: Totals | undefined }) {
+export function Manifesto({ totals: _totals }: { totals?: OverviewTotals | undefined }) {
   const reduce = !!useReducedMotion();
   const ref = useRef<HTMLParagraphElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.5"] });

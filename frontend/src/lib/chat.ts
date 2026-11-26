@@ -1,6 +1,6 @@
 // The chat's client side: sends the conversation to /api/chat and reads the reply as server-sent events.
 // The conversation lives only in this browser tab (sessionStorage); the server keeps no record of it.
-import { apiUrl, type Headline, type StoryCard } from "./api";
+import { apiUrl } from "./api";
 
 export interface ReviewIssue {
   category: string; label: string; polarity: "problem" | "positive"; count: number; of: number;
@@ -94,7 +94,19 @@ export interface DignitaryProtocolCard {
   context: { district: string; sector: string; investment_tier: string };
   recommended_forum: string;
   key_stakeholders: { role: string; relevance: string; engagement_protocol: string }[];
+  ranked_dignitaries?: {
+    rank: number;
+    id: string;
+    name: string;
+    designation: string;
+    party: string;
+    constituency: string;
+    relevance_score: number;
+    invite_rationale: string[];
+    live_sources?: string[];
+  }[];
   protocol_checklist: string[];
+  meta?: { data_source?: string; tavily_live_enriched?: boolean; llm_synthesized?: boolean };
 }
 
 export interface DPRReadyCard {
@@ -109,6 +121,15 @@ export interface DPRReadyCard {
   export_formats: string[];
   download_url: string;
   bankability_score: number;
+  primary_format?: string;
+  financial_highlights?: {
+    project_irr_pct: number;
+    average_dscr: number;
+    minimum_dscr: number;
+    average_bep_pct: number;
+    payback_period_years: number;
+    bankability_score: number;
+  };
 }
 
 export interface FutureReadinessCard {
@@ -154,15 +175,8 @@ export interface WarehouseYieldCard {
 }
 
 export type ChatCard =
-  | { kind: "numbers"; card: StoryCard }
-  | { kind: "ai"; card: StoryCard }
-  | { kind: "unchecked"; card: StoryCard }
-  | { kind: "wait"; card: StoryCard; sentence: string; caveats: string[] }
-  | { kind: "reviews"; label: string; office_id: string; sampled: boolean; window?: number; span?: [string, string] | null;
-      enough?: boolean; problem?: number; issues: ReviewIssue[] }
   | { kind: "letter"; office_id: string; to: { label: string; email: string; address: string }; subject: string | null; letter: string | null;
       problem: string | null; overdue: boolean | null; uncertain: boolean | null; caveats: string[] }
-  | { kind: "report"; office_type: string; plural: string; headline: Headline; searches: number }
   | { kind: "choose"; query: string; options: { id: string; label: string; type: string }[] }
   | { kind: "portals"; office_type: string; links: { label: string; url: string }[] }
   | { kind: "busy"; office_id: string; label: string; as_of: string;
@@ -212,11 +226,11 @@ export async function streamReply(messages: Message[], onEvent: (e: ChatEvent) =
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
     try { r = await post(); } catch (again) {
       if ((again as Error).name === "AbortError") throw again;
-      throw new Error("Couldn't reach Kal Aana just now. Check your connection and try again.");
+      throw new Error("Couldn't reach UDYOG-OS just now. Check your connection and try again.");
     }
   }
   if (r.status === 429) throw new Error("Too many questions for now. Try again in a few minutes.");
-  if (!r.ok || !r.body) throw new Error("Kal Aana couldn't answer just now. Try again.");
+  if (!r.ok || !r.body) throw new Error("UDYOG-OS couldn't answer just now. Try again.");
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
@@ -224,7 +238,7 @@ export async function streamReply(messages: Message[], onEvent: (e: ChatEvent) =
     let chunk: ReadableStreamReadResult<Uint8Array>;
     try { chunk = await reader.read(); } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
-      throw new Error("The connection dropped while Kal Aana was answering. Try again.");
+      throw new Error("The connection dropped while UDYOG-OS was answering. Try again.");
     }
     const { value, done } = chunk;
     if (done) break;
@@ -252,7 +266,7 @@ export function applyEvent(reply: Reply, e: ChatEvent): Reply {
   }
 }
 
-const KEY = "kalaana-chat-v1";  // bump when the shape changes, so an old tab's conversation is dropped, not misread
+const KEY = "udyogos-chat-v1";  // bump when the shape changes, so an old tab's conversation is dropped, not misread
 const valid = (m: unknown): m is Message => {
   const x = m as Message;
   return !!x && (x.role === "user" ? typeof x.text === "string" : x.role === "assistant" && Array.isArray(x.parts) && x.done === true);
@@ -267,16 +281,14 @@ export function saveConversation(messages: Message[]): void {
   try { sessionStorage.setItem(KEY, JSON.stringify(messages.filter((m) => m.role === "user" || m.done))); } catch { /* storage blocked */ }
 }
 
-/** Who answered: a model wrote the words between cards (the chat's agent, "<model> (OpenAI-compatible API)" or
- *  "<model> (cloud, Claude API)"); a local model only read the message; or no model at all. */
-export const readerLabel = (by: string | null) => !by || by === "none" ? "" : by === "rules" ? "Answered from Kal Aana's saved data (no AI model)"
-  : / \((?:cloud, Claude|OpenAI-compatible) API\)$/.test(by) ? `Written by ${by}` : `Read by ${by}; the cards were chosen by Kal Aana's rules`;
+/** Who answered: an OpenAI-compatible LLM agent (Groq/Mistral) or deterministic MP engine. */
+export const readerLabel = (by: string | null) => !by || by === "none" ? "" : by.startsWith("rules") ? "Answered from UDYOG-OS MP policy data (deterministic engine)"
+  : / \((?:cloud, Claude|OpenAI-compatible(?: API)?)\)$/.test(by) ? `Powered by ${by}` : `Answered by ${by}`;
 
-/** The office or zone a card is about, if it is about one. */
+/** The zone or district a card is about, if it is about one. */
 export function cardOffice(card: ChatCard): string | null {
   switch (card.kind) {
-    case "numbers": case "ai": case "unchecked": case "wait": return card.card.label;
-    case "reviews": case "busy": return card.label;
+    case "busy": return card.label;
     case "letter": return card.to.label;
     case "zone_assessment": return card.recommended_zone.name;
     case "officer_contacts": return card.district;

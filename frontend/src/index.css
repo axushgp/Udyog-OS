@@ -13,8 +13,8 @@
   --font-serif: "Newsreader Variable", "Iowan Old Style", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 
-  /* Bengaluru, not a flag: filter-coffee cream paper, aubergine ink, jacaranda violet (the avenues every
-     spring) as the one brand colour, and marigold as a sparing celebratory pop. */
+  /* Editorial paper palette: warm cream paper, deep aubergine ink, violet brand accent,
+     and marigold pop for key industrial callouts. */
   --color-paper: #f8f3ea;
   --color-paper-2: #efe7d9;
   --color-card: #fffdf9;

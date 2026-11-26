@@ -261,7 +261,115 @@ def render_dpr_html(
 </html>"""
 
 
-def _write_dpr_artifacts(session_id: str, html_content: str) -> tuple[Path, str]:
+def _write_fpdf_pdf(
+    pdf_path: Path,
+    dpr_id: str,
+    project_name: str,
+    location: str,
+    sector: str,
+    financials: dict[str, Any],
+    session_context: dict[str, Any],
+) -> None:
+    from fpdf import FPDF  # type: ignore[import-not-found]
+
+    cap = financials["capital_structure"]
+    ratios = financials["ratios"]
+
+    def safe(text: Any) -> str:
+        return str(text).encode("latin-1", "replace").decode("latin-1")
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.set_text_color(30, 58, 138)
+    pdf.cell(0, 10, safe(f"Detailed Project Report (DPR): {project_name}"), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(75, 85, 99)
+    pdf.cell(
+        0,
+        7,
+        safe(f"DPR ID: {dpr_id}  |  Location: {location}  |  Sector: {sector}"),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_text_color(30, 64, 175)
+    pdf.cell(0, 8, "1. Executive Financial Summary", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(31, 41, 55)
+    summary_lines = [
+        f"Total Capex: INR {cap['total_capex_cr']:.2f} Cr   |   MP Policy Subsidies: INR {cap['projected_subsidies_cr']:.2f} Cr",
+        f"Net Effective Capex: INR {cap['net_effective_capex_cr']:.2f} Cr   |   Capital Mix ({cap['debt_equity_ratio']}): Debt {cap['term_loan_cr']:.2f} Cr / Equity {cap['promoter_equity_cr']:.2f} Cr",
+        f"Project IRR: {ratios['project_irr_pct']:.2f}%   |   Avg DSCR: {ratios['average_dscr']:.2f}x   |   Min DSCR: {ratios['minimum_dscr']:.2f}x",
+        f"Payback Period: {ratios['payback_period_years']:.2f} yrs   |   Avg BEP: {ratios['average_bep_pct']:.1f}%   |   Bankability: {ratios['bankability_score']:.1f}/100",
+    ]
+    for line in summary_lines:
+        pdf.cell(0, 6, safe(line), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_text_color(30, 64, 175)
+    pdf.cell(0, 8, "2. 5-Year P&L, Cash Flow & Debt Service Projections (INR Cr)", new_x="LMARGIN", new_y="NEXT")
+
+    headers = ["Period", "Util%", "Rev", "EBITDA", "PAT", "OpCF", "DSCR", "BEP%"]
+    widths = [24, 18, 22, 22, 22, 24, 20, 20]
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.set_fill_color(239, 246, 255)
+    pdf.set_text_color(30, 58, 138)
+    for w, h in zip(widths, headers):
+        pdf.cell(w, 7, h, border=1, fill=True, align="C")
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(31, 41, 55)
+    for y in financials["projections"]:
+        row = [
+            y["year"],
+            f"{y['utilization_pct']:.0f}%",
+            f"{y['revenue_cr']:.2f}",
+            f"{y['ebitda_cr']:.2f}",
+            f"{y['pat_cr']:.2f}",
+            f"{y['operating_cash_flow_cr']:.2f}",
+            f"{y['dscr']:.2f}x",
+            f"{y['bep_pct']:.1f}%",
+        ]
+        for w, val in zip(widths, row):
+            pdf.cell(w, 6, safe(val), border=1, align="R" if val != y["year"] else "L")
+        pdf.ln()
+
+    pdf.ln(5)
+    pdf.set_font("Helvetica", "B", 12)
+    pdf.set_text_color(30, 64, 175)
+    pdf.cell(0, 8, "3. Statutory & Advisory Notes", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 10)
+    pdf.set_text_color(31, 41, 55)
+    notes = str(session_context.get("notes") or "Prepared via UDYOG-OS MP Industrial Advisory Engine.")
+    pdf.multi_cell(0, 6, safe(notes))
+    pdf.ln(2)
+    pdf.multi_cell(
+        0,
+        6,
+        "Clearances routed via Invest MP Single Window (invest.mp.gov.in): MPIDC Land Allotment, "
+        "MPPCB CTE/CTO, DIHS Factory Plan, MPPKVVCL HT Power, and Fire NOC.",
+    )
+    pdf.output(str(pdf_path))
+
+
+def _write_dpr_artifacts(
+    session_id: str,
+    html_content: str,
+    dpr_id: str,
+    project_name: str,
+    location: str,
+    sector: str,
+    financials: dict[str, Any],
+    session_context: dict[str, Any],
+) -> tuple[Path, str]:
     dpr_dir = get_dpr_dir()
     html_path = dpr_dir / f"{session_id}.html"
     pdf_path = dpr_dir / f"{session_id}.pdf"
@@ -274,7 +382,13 @@ def _write_dpr_artifacts(session_id: str, html_content: str) -> tuple[Path, str]
         HTML(string=html_content).write_pdf(str(pdf_path))
         return pdf_path, "PDF"
     except (ImportError, OSError, Exception) as exc:
-        log.info("weasyprint unavailable (%s); serving HTML DPR fallback for %s", exc, session_id)
+        log.info("weasyprint unavailable (%s); trying fpdf2 PDF fallback for %s", exc, session_id)
+
+    try:
+        _write_fpdf_pdf(pdf_path, dpr_id, project_name, location, sector, financials, session_context)
+        return pdf_path, "PDF"
+    except Exception as exc:
+        log.info("fpdf2 PDF generation failed (%s); serving HTML DPR fallback for %s", exc, session_id)
         return html_path, "HTML"
 
 
@@ -301,7 +415,16 @@ def compile_dpr_report(session_context: dict[str, Any]) -> tuple[dict[str, Any],
 
     financials = compute_financial_model(session_context)
     html_doc = render_dpr_html(dpr_id, project_name, location, sector, financials, session_context)
-    artifact_path, primary_format = _write_dpr_artifacts(dpr_id, html_doc)
+    artifact_path, primary_format = _write_dpr_artifacts(
+        dpr_id,
+        html_doc,
+        dpr_id,
+        project_name,
+        location,
+        sector,
+        financials,
+        session_context,
+    )
 
     cap = financials["capital_structure"]
     ratios = financials["ratios"]

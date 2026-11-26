@@ -14,7 +14,7 @@ export default function NotFound() {
         <div>
           <Reveal>
             <h1 className="headline text-[clamp(2.75rem,6.4vw,5.25rem)] leading-[0.96] tracking-[-0.04em]">
-              This page told us to <span className="bg-[linear-gradient(transparent_62%,color-mix(in_srgb,var(--color-pop)_42%,transparent)_62%)] [box-decoration-break:clone] px-1">come back tomorrow.</span>
+              This industrial node <span className="bg-[linear-gradient(transparent_62%,color-mix(in_srgb,var(--color-pop)_42%,transparent)_62%)] [box-decoration-break:clone] px-1">is off the map.</span>
             </h1>
           </Reveal>
           <Reveal delay={0.1}>

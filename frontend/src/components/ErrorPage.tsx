@@ -2,10 +2,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { isRouteErrorResponse, useRouteError } from "react-router";
 import { Wordmark } from "./Shell";
 
-/**
- * The token you get at a public office counter, stamped. Decorative: it illustrates the joke in the name
- * ("kal aana", come back tomorrow) on the pages that have nothing else to show.
- */
+/** Decorative ticket graphic shown on 404 / error fallback states. */
 export function TokenTicket({ token, stamp }: { token: string; stamp: string }) {
   const reduce = useReducedMotion();
   return (

@@ -66,7 +66,7 @@ export function Composer({ onSend, busy, variant, initial = "", example, inputRe
         !hero && "glass",
         leading && "pl-1.5",
         tall ? "rounded-[26px]" : "rounded-[32px]")}>
-      <label htmlFor={id} className="sr-only">Describe your problem with a public office</label>
+      <label htmlFor={id} className="sr-only">Describe your factory, warehouse, or industrial project in Madhya Pradesh</label>
       {showExample && <span id={`${id}-hint`} className="sr-only">Or press Enter to ask the example: {example}</span>}
       {leading && <div className="flex shrink-0 self-end">{leading}</div>}
 

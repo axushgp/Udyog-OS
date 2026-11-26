@@ -2,7 +2,6 @@
 import { LockKeyhole } from "lucide-react";
 import type { ReactNode } from "react";
 import { Reveal } from "../bits";
-import type { OfficeSummary } from "../../lib/api";
 import { cn } from "../../lib/ui";
 
 const CAPABILITIES = [
@@ -73,7 +72,7 @@ function CapabilityCloud() {
   );
 }
 
-export function Promises({ office: _office }: { office?: OfficeSummary | null }) {
+export function Promises() {
   return (
     <section className="mx-auto max-w-[1280px] px-5 pb-24 pt-4 sm:px-8 sm:pb-32" aria-label="13 UDYOG-OS capabilities">
       <Reveal className="mb-12">

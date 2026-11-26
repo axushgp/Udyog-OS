@@ -43,9 +43,12 @@ import type {
   WarehouseYieldCard as WarehouseYieldData,
   ZoneAssessmentCard as ZoneAssessmentData,
 } from "../lib/chat";
+import { Link } from "react-router";
+import { apiUrl } from "../lib/api";
 import { cn, safeUrl } from "../lib/ui";
 import { Mono } from "./bits";
-import { panel } from "./story";
+
+const panel = "rounded-[1.5rem] border border-rule/80 bg-card shadow-[0_1px_2px_rgb(40_22_80/0.04)]";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -116,6 +119,12 @@ export function ZoneAssessmentCard({ card }: { card: ZoneAssessmentData }) {
             <div className="text-right">
               <p className="tnum text-lg font-semibold text-ink">INR {z.estimated_land_cost_cr} Cr</p>
               <p className="text-xs text-muted">INR {z.land_rate_inr_per_sqm.toLocaleString("en-IN")}/sq.m · {z.available_contiguous_acres} ac free</p>
+              <Link
+                to={`/map?zone=${encodeURIComponent(z.zone_id)}`}
+                className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              >
+                <MapPin className="size-3" aria-hidden /> View on map
+              </Link>
             </div>
           </div>
         </div>
@@ -631,15 +640,19 @@ export function DignitaryProtocolCard({ card }: { card: DignitaryProtocolData })
   const [memoOpen, setMemoOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  const ranked = card.ranked_dignitaries?.slice(0, 3);
   const dignitaries = card.key_stakeholders.slice(0, 3);
   const rationale = card.protocol_checklist.slice(0, 3);
+  const liveEnriched = card.meta?.tavily_live_enriched;
 
   const memoText = `INVITATION MEMORANDUM — GROUNDBREAKING & INVESTOR BRIEFING
 Forum: ${card.recommended_forum}
 Project Context: ${card.context.sector} (${card.context.investment_tier} Tier) — ${card.context.district}, Madhya Pradesh
 
 Distinguished Invitees (Protocol Priority):
-${dignitaries.map((d, i) => `${i + 1}. ${d.role} — ${d.relevance}`).join("\n")}
+${ranked && ranked.length > 0
+  ? ranked.map((d, i) => `${i + 1}. ${d.name} (${d.designation})\n   • ${d.invite_rationale.join("\n   • ")}`).join("\n")
+  : dignitaries.map((d, i) => `${i + 1}. ${d.role} — ${d.relevance}`).join("\n")}
 
 Key Commitments & Protocol Notes:
 ${rationale.map((r) => `- ${r}`).join("\n")}
@@ -661,26 +674,79 @@ We respectfully request a 20-minute briefing slot and your gracious presence for
     <MPFrame
       label="Institutional Dignitary & Protocol Map"
       title={`${card.recommended_forum} · ${card.context.district}`}
-      badge={<Pill tone="brand">{card.context.investment_tier}</Pill>}
+      badge={
+        <div className="flex flex-wrap items-center gap-1.5">
+          {liveEnriched === true && <Pill tone="kept">Live Tavily Enriched</Pill>}
+          {liveEnriched === false && <Pill tone="amber">Curated Static Profile</Pill>}
+          <Pill tone="brand">{card.context.investment_tier}</Pill>
+        </div>
+      }
     >
       <div className={cn(panel, "overflow-hidden")}>
+        {liveEnriched === false && (
+          <div className="border-b border-rule/70 bg-amber-soft/50 px-5 py-2.5 text-xs text-amber sm:px-6">
+            Live news search unavailable — showing curated MP Vidhan Sabha &amp; portfolio intelligence profile.
+          </div>
+        )}
         <ol className="divide-y divide-rule/70">
-          {dignitaries.map((d, i) => (
-            <li key={d.role} className="flex items-start gap-3.5 px-5 py-4 sm:px-6">
-              <span className="tnum grid size-7 shrink-0 place-items-center rounded-full bg-wash font-mono text-xs font-bold text-brand">
-                #{i + 1}
-              </span>
-              <div className="min-w-0">
-                <p className="font-semibold text-ink">{d.role}</p>
-                <p className="mt-0.5 text-xs text-ink-2">{d.relevance}</p>
-                <p className="mt-1 text-xs text-muted">Protocol: {d.engagement_protocol}</p>
-              </div>
-            </li>
-          ))}
+          {ranked && ranked.length > 0
+            ? ranked.map((d, i) => (
+                <li key={d.id || d.name} className="flex items-start gap-3.5 px-5 py-4 sm:px-6">
+                  <span className="tnum grid size-7 shrink-0 place-items-center rounded-full bg-wash font-mono text-xs font-bold text-brand">
+                    #{d.rank || i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="font-semibold text-ink">{d.name}</p>
+                      <span className="tnum rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand">
+                        Match {d.relevance_score}/100
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs font-medium text-ink-2">
+                      {d.designation}{d.constituency ? ` · ${d.constituency}` : ""}
+                    </p>
+                    <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink-2">
+                      {d.invite_rationale.map((bullet) => (
+                        <li key={bullet} className="flex items-start gap-1.5">
+                          <span className="mt-1.5 size-1 shrink-0 rounded-full bg-brand" aria-hidden />
+                          <span>{bullet}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {d.live_sources && d.live_sources.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {d.live_sources.map((src, idx) => (
+                          <a
+                            key={src}
+                            href={safeUrl(src)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline"
+                          >
+                            Live source {idx + 1} <ArrowUpRight className="size-3" aria-hidden />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              ))
+            : dignitaries.map((d, i) => (
+                <li key={d.role} className="flex items-start gap-3.5 px-5 py-4 sm:px-6">
+                  <span className="tnum grid size-7 shrink-0 place-items-center rounded-full bg-wash font-mono text-xs font-bold text-brand">
+                    #{i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-ink">{d.role}</p>
+                    <p className="mt-0.5 text-xs text-ink-2">{d.relevance}</p>
+                    <p className="mt-1 text-xs text-muted">Protocol: {d.engagement_protocol}</p>
+                  </div>
+                </li>
+              ))}
         </ol>
 
         <div className="border-t border-rule/70 bg-paper/50 px-5 py-4 sm:px-6">
-          <p className="text-xs font-semibold text-muted">Protocol Rationale & Checklist</p>
+          <p className="text-xs font-semibold text-muted">Protocol Rationale &amp; Checklist</p>
           <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-ink-2">
             {rationale.map((item) => (
               <li key={item}>• {item}</li>
@@ -728,12 +794,13 @@ We respectfully request a 20-minute briefing slot and your gracious presence for
 export function DPRReadyCard({ card }: { card: DPRReadyData }) {
   const reduce = useReducedMotion();
   const [compiling, setCompiling] = useState(!reduce);
+  const fin = card.financial_highlights;
 
   useEffect(() => {
-    if (reduce) return;
+    if (!compiling || reduce) return;
     const t = setTimeout(() => setCompiling(false), 650);
     return () => clearTimeout(t);
-  }, [reduce]);
+  }, [compiling, reduce]);
 
   return (
     <MPFrame
@@ -763,7 +830,7 @@ export function DPRReadyCard({ card }: { card: DPRReadyData }) {
               </div>
             </div>
 
-            {/* Metrics Row */}
+            {/* Capex & Bankability Row */}
             <div className="grid gap-px bg-rule/70 sm:grid-cols-4">
               <div className="bg-card px-5 py-4">
                 <p className="text-xs text-muted">Gross Capex</p>
@@ -783,6 +850,28 @@ export function DPRReadyCard({ card }: { card: DPRReadyData }) {
               </div>
             </div>
 
+            {/* Financial Ratios Row (IRR, DSCR, BEP, Payback) */}
+            {fin && (
+              <div className="grid gap-px border-t border-rule/70 bg-rule/70 sm:grid-cols-4">
+                <div className="bg-paper/40 px-5 py-3.5">
+                  <p className="text-[11px] text-muted">Project IRR</p>
+                  <p className="tnum mt-0.5 font-mono text-sm font-semibold text-kept">{fin.project_irr_pct}%</p>
+                </div>
+                <div className="bg-paper/40 px-5 py-3.5">
+                  <p className="text-[11px] text-muted">Average DSCR</p>
+                  <p className="tnum mt-0.5 font-mono text-sm font-semibold text-ink">{fin.average_dscr}x</p>
+                </div>
+                <div className="bg-paper/40 px-5 py-3.5">
+                  <p className="text-[11px] text-muted">Avg. Break-Even</p>
+                  <p className="tnum mt-0.5 font-mono text-sm font-semibold text-ink">{fin.average_bep_pct}%</p>
+                </div>
+                <div className="bg-paper/40 px-5 py-3.5">
+                  <p className="text-[11px] text-muted">Payback Period</p>
+                  <p className="tnum mt-0.5 font-mono text-sm font-semibold text-ink">{fin.payback_period_years} yrs</p>
+                </div>
+              </div>
+            )}
+
             <div className="border-t border-rule/70 px-5 py-4 sm:px-6">
               <p className="text-xs font-medium text-muted">Sections Included</p>
               <ul className="mt-2 grid gap-1.5 text-xs text-ink-2 sm:grid-cols-2">
@@ -795,11 +884,11 @@ export function DPRReadyCard({ card }: { card: DPRReadyData }) {
               </ul>
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
                 <a
-                  href={card.download_url}
+                  href={apiUrl(card.download_url)}
                   download
                   className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-white shadow-[0_6px_16px_-6px_rgb(90_63_192/0.5)] transition-colors hover:bg-brand-2"
                 >
-                  <Download className="size-4" aria-hidden /> Download DPR Package
+                  <Download className="size-4" aria-hidden /> Download DPR ({card.primary_format ?? "PDF"})
                 </a>
                 <button
                   type="button"

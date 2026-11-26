@@ -120,8 +120,7 @@ export default function Chat() {
       });
   }, [busy, messages]);
 
-  // A shared link: /#ask=<question> puts it in the box for the visitor to send (a fragment never reaches the server, and
-  // a link can't make Kal Aana say anything on its own); /?office=<id> asks a fixed question about that office.
+  // A shared link: /#ask=<question> puts it in the box; /?q=<question> sends it automatically.
   const [draft] = useState(() => {
     const m = location.hash.match(/^#ask=(.*)$/);
     if (!m) return "";
@@ -130,16 +129,16 @@ export default function Chat() {
   });
   const asked = useRef(false);
   useEffect(() => {
-    const office = params.get("office");
-    const label = office && overview?.offices.find((o) => o.id === office)?.label;
-    if (!label || asked.current) return;
+    const q = params.get("q");
+    if (!q || asked.current) return;
     asked.current = true;
     setParams({}, { replace: true });
-    const question = `How do I reach ${label}, and what does Google show for it?`;
+    const question = q.trim().slice(0, 400);
+    if (!question) return;
     const last = [...messages].reverse().find((m) => m.role === "user");
-    if (last?.role === "user" && last.text === question) return;  // a reload: it's already on the page
+    if (last?.role === "user" && last.text === question) return;
     send(question);
-  }, [params, overview, send, setParams, messages]);
+  }, [params, send, setParams, messages]);
 
   // Follow the reply as it streams in. The visitor scrolling up (wheel, touch or keys) stops following, so they can
   // read; reaching the end again resumes it. Our own scrolling never switches it off.
@@ -182,12 +181,12 @@ export default function Chat() {
 
   // Who answered the latest reply, shown once under the ask bar rather than under every reply.
   const last = [...messages].reverse().find((m): m is Extract<Message, { role: "assistant" }> => m.role === "assistant" && m.done);
-  const lastReader = last && readerLabel(last.by) ? { label: readerLabel(last.by), note: last.note, model: !!last.by && last.by !== "rules" && last.by !== "none" } : null;
+  const lastReader = last && readerLabel(last.by) ? { label: readerLabel(last.by), note: last.note, model: !!last.by && !last.by.startsWith("rules") && last.by !== "none" } : null;
 
   if (messages.length === 0) return <Welcome onSend={send} busy={busy} overview={overview} draft={draft} />;
   return (
     <div className="mx-auto max-w-[800px] px-4 sm:px-6">
-      <h1 className="sr-only">Your conversation with Kal Aana</h1>
+      <h1 className="sr-only">Your conversation with UDYOG-OS</h1>
       <div className="pb-36 pt-8 sm:pb-40 sm:pt-16">
         {messages.map((m, i) => (
           <motion.div key={i} initial={reduce || i < restored.current ? false : { opacity: 0, y: 16, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}

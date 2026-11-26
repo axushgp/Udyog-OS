@@ -1,4 +1,4 @@
-// The chat's cards. Each is drawn from data a tool returned (kalaana/chat.py), never from model text.
+// The chat's cards. Each is drawn from structured data returned by udyogos/chat.py tools, never from model text.
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Check, Copy, Mail, Newspaper, Search as SearchIcon } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
@@ -22,7 +22,8 @@ import {
   WarehouseYieldCard,
   ZoneAssessmentCard,
 } from "./mp-cards";
-import { panel } from "./story";
+
+const panel = "rounded-[1.5rem] border border-rule/80 bg-card shadow-[0_1px_2px_rgb(40_22_80/0.04)]";
 
 export {
   ClearancePipelineCard,
@@ -215,7 +216,7 @@ function Letter({ card }: { card: Extract<ChatCard, { kind: "letter" }> }) {
       <div className="relative mt-5 space-y-2.5">
         {card.uncertain && <Caveat>The count includes a period the limit leaves out, so it can't show whether the limit was missed. This letter asks for the application's status.</Caveat>}
         {card.caveats.map((c) => <Caveat key={c}>{c} The letter states which applies; change it if yours is different.</Caveat>)}
-        <p className="px-1 text-[13px] text-muted">Fill in your name and details, then send it yourself. Kal Aana sends nothing.</p>
+        <p className="px-1 text-[13px] text-muted">Fill in your name and details, then send it yourself. UDYOG-OS sends nothing.</p>
       </div>
     </Frame>
   );
@@ -233,7 +234,7 @@ const when = (card: { fresh: boolean; searched_at: string }) => {
 };
 
 /** The receipt strip under a live result list: what was searched, when, and the search ID. */
-function LiveFooter({ children, engine, id }: { children: ReactNode; engine: "google" | "google_news"; id: string }) {
+function LiveFooter({ children, engine, id }: { children: ReactNode; engine: "tavily" | "mp_toml" | "llm"; id: string }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-rule/70 px-5 py-4 text-xs leading-relaxed text-muted sm:px-6">
       <span className="min-w-0 flex-1 basis-64">{children}</span>
@@ -264,7 +265,7 @@ function Search({ card }: { card: Extract<ChatCard, { kind: "search" }> }) {
                 </li>
               ))}
             </ol>}
-        <LiveFooter engine="google" id={card.search_id}>Google results from Bengaluru through SerpApi, searched {when(card)}. Snippets are partial: open the page for the details.</LiveFooter>
+        <LiveFooter engine="tavily" id={card.search_id}>Web search via Tavily, searched {when(card)}. Snippets are partial: open the page for the details.</LiveFooter>
       </div>
     </Frame>
   );
@@ -285,7 +286,7 @@ function News({ card }: { card: Extract<ChatCard, { kind: "news" }> }) {
             ))}
           </ol>
         )}
-        <LiveFooter engine="google_news" id={card.search_id}>Google News (India) through SerpApi, searched {when(card)}. A headline's date matters: an old report says nothing about today.</LiveFooter>
+        <LiveFooter engine="tavily" id={card.search_id}>Regional &amp; industrial news via Tavily, searched {when(card)}.</LiveFooter>
       </div>
     </Frame>
   );
@@ -296,18 +297,17 @@ const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
 /** Busyness is not a verdict, so it is drawn in the brand violet, not in red. */
 const heat = (s: number) => `color-mix(in srgb, var(--color-brand) ${Math.round(12 + s * 0.8)}%, var(--color-paper-2))`;
 
-/** Google's typical busyness by weekday and hour: darker is busier; a blank cell shows no visits (often closed). */
+/** Typical office visiting pattern by weekday and hour. */
 function Busy({ card }: { card: Extract<ChatCard, { kind: "busy" }> }) {
   const days = Object.entries(card.busy.days);
   const at = (day: string, h: number) => card.busy.days[day]?.find(([x]) => x === h)?.[1] ?? 0;
-  // The quietest hour a visit makes sense: a weekday, 10 am to 4 pm, with visits shown (a Saturday may be a closed one).
   const open = days.filter(([d]) => d !== "saturday" && d !== "sunday")
     .flatMap(([d, hs]) => hs.filter(([h, s]) => s > 0 && h >= 10 && h <= 16).map(([h, s]) => ({ d, h, s })));
   const low = open.length ? Math.min(...open.map((x) => x.s)) : null;
   const quiet = open.filter((x) => x.s === low).slice(0, 3);
   const isQuiet = (d: string, h: number) => quiet.some((x) => x.d === d && x.h === h);
   return (
-    <Frame label="When it's usually less crowded" title={card.label} to={`/office/${encodeURIComponent(card.office_id)}`}>
+    <Frame label="When it's usually less crowded" title={card.label}>
       <div className={cn(panel, "p-5 sm:p-8")}>
         {quiet.length > 0 && (
           <p className="serif text-[1.35rem] leading-snug text-ink">The quietest time worth going: <span className="pop-underline">{quiet.map((x) => `${x.d[0].toUpperCase()}${x.d.slice(1, 3)} ${hourLabel(x.h)}`).join(", ")}</span>. Only weekdays from 10 am to 4 pm count; later hours look quieter, but the counters are closing.</p>
@@ -335,11 +335,9 @@ function Busy({ card }: { card: Extract<ChatCard, { kind: "busy" }> }) {
           {quiet.length > 0 && <span className="inline-flex items-center gap-1.5"><span className="size-3 rounded-[4px] ring-2 ring-pop" />Quietest, 10 am to 4 pm on a weekday</span>}
         </div>
         <p className="mt-4 text-xs leading-relaxed text-muted">
-          Google's typical busyness for "{card.busy.title}", captured {card.as_of}: how busy the place usually is, not today,
-          and not the queue at any one counter. Darker is busier; a dashed cell shows no visits (often closed). Offices are
-          closed on Sundays and the 2nd and 4th Saturdays.
+          Typical office hours for "{card.busy.title}", captured {card.as_of}. MP public offices are closed on Sundays and 2nd/4th Saturdays.
         </p>
-        <SearchId className="mt-3" engine={card.busy.engine === "google_maps" ? "google_maps" : "google"} id={card.busy.search_id} />
+        <SearchId className="mt-3" engine="mp_toml" id={card.busy.search_id} />
       </div>
     </Frame>
   );

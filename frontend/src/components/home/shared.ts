@@ -1,6 +1,5 @@
-// What the home page's pieces share: the example questions, a quiet focus, and the featured zone/office.
+// What the home page's pieces share: the example questions and a quiet focus helper.
 import { Building2, Factory, FileCheck2, IndianRupee } from "lucide-react";
-import type { OfficeSummary } from "../../lib/api";
 
 export const EXAMPLES = [
   { q: "Best industrial zone near Indore for a ₹15 Cr pharma unit?", topic: "Site selection", icon: Factory },
@@ -13,7 +12,3 @@ export const EXAMPLES = [
 export function focusQuietly(el: HTMLElement | null) {
   if (el && matchMedia("(hover: hover) and (pointer: fine)").matches) el.focus({ preventScroll: true });
 }
-
-/** Featured record when overview data is present. */
-export const featured = (offices: OfficeSummary[]) =>
-  offices.find((o) => o.maps === "no_phone" && o.ai === "own" && o.official) ?? offices.find((o) => o.official) ?? offices[0];

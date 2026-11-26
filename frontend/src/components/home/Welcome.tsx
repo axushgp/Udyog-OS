@@ -1,4 +1,4 @@
-// The home page before any question: a scroll story from the greeting to the finding, with an ask box never far away.
+// The home page before any question: Hero, 5-step Guided Project Intake, 6 Pillars, Manifesto, Sphere, Finding, Promises.
 import { AnimatePresence, motion, useInView } from "motion/react";
 import { ArrowRight, Building2, Crown, FileCheck2, FileSpreadsheet, IndianRupee, MapPinned } from "lucide-react";
 import { useRef } from "react";
@@ -10,8 +10,9 @@ import { Hero } from "./Hero";
 import { Finding } from "./Finding";
 import { Manifesto } from "./Manifesto";
 import { Promises } from "./Promises";
+import { QuestionnaireFlow } from "./QuestionnaireFlow";
 import { Sphere } from "./Sphere";
-import { featured, focusQuietly } from "./shared";
+import { focusQuietly } from "./shared";
 import "./home.css";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -20,32 +21,32 @@ const OS_PILLARS = [
   {
     icon: MapPinned,
     title: "Site Selection",
-    desc: "Compare MPIDC industrial areas, SEZs, land rates, CETP capacity, and highway/rail connectivity across 52+ clusters.",
+    desc: "Compare MPIDC industrial areas, SEZs, land rates, CETP capacity, and highway/rail connectivity across key MP clusters.",
   },
   {
     icon: IndianRupee,
     title: "MPIPP Subsidies",
-    desc: "Calculate exact capital, interest, power, and stamp-duty incentives under MP Industrial Promotion Policy & sector policies.",
+    desc: "Calculate exact capital, interest, power, and stamp-duty incentives under MP Industrial Promotion Policy & sector multipliers.",
   },
   {
     icon: FileCheck2,
     title: "Lok Seva Clearances",
-    desc: "Statutory timelines, MPPCB consent workflows, Factory Act licensing, and Invest MP single-window checklists.",
+    desc: "Parallel Track A/B/C DAG timelines, MPPCB consent workflows, Factory Act licensing, and Invest MP single-window checklists.",
   },
   {
     icon: Building2,
     title: "Vendor Matching",
-    desc: "Verified PEB contractors, ETP/CETP integrators, solar EPCs, and industrial utilities across Malwa, Bhopal, and Mahakoshal.",
+    desc: "Verified local MP PEB contractors vs. Pan-India OEMs, ETP/CETP integrators, and instant WhatsApp RFP drafts.",
   },
   {
     icon: Crown,
-    title: "VIP Protocol",
-    desc: "Structured investor facilitation, site-visit scheduling with MPIDC regional offices, and escalation pathways.",
+    title: "VIP & Panchayat Protocol",
+    desc: "Strategic dignitary intelligence for Bhoomi Pujan alongside Gram Panchayat & local jurisdiction protocol.",
   },
   {
     icon: FileSpreadsheet,
     title: "Bank-Ready DPR",
-    desc: "Project cost, means of finance, DSCR projections, and subsidy-adjusted cash flows formatted for PSU & private lenders.",
+    desc: "5-year P&L, cash flow, DSCR, BEP, IRR, and subsidy-adjusted financials downloadable as a PDF report.",
   },
 ];
 
@@ -66,7 +67,6 @@ export function Welcome({ onSend, busy, overview, draft }: { onSend: (t: string)
   const closing = useRef<HTMLElement>(null);
   const heroAskVisible = useInView(ask, { initial: true });
   const closingVisible = useInView(closing);
-  const office = overview ? featured(overview.offices) : null;
 
   const backToTop = () => {
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -77,7 +77,17 @@ export function Welcome({ onSend, busy, overview, draft }: { onSend: (t: string)
     <div className="overflow-x-clip">
       <Hero onSend={onSend} busy={busy} draft={draft} inputRef={input} askRef={ask} />
 
-      <section className="mx-auto max-w-[1280px] px-5 pt-16 sm:px-8 sm:pt-24" aria-labelledby="os-intro-title">
+      <section id="intake" className="mx-auto max-w-[1280px] px-5 pt-14 sm:px-8 sm:pt-20" aria-labelledby="intake-title">
+        <Reveal className="mb-8 text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">Guided 5-Step Project Intake</p>
+          <h2 id="intake-title" className="display mt-2 text-[clamp(1.8rem,3.6vw,2.8rem)] leading-[1.06] tracking-[-0.03em] text-ink">
+            Configure your factory or warehouse in 30 seconds.
+          </h2>
+        </Reveal>
+        <QuestionnaireFlow onSend={onSend} busy={busy} />
+      </section>
+
+      <section className="mx-auto max-w-[1280px] px-5 pt-20 sm:px-8 sm:pt-28" aria-labelledby="os-intro-title">
         <Reveal>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">The Industrial OS for Madhya Pradesh</p>
           <h2 id="os-intro-title" className="display mt-3 max-w-3xl text-[clamp(2rem,4vw,3.3rem)] leading-[1.04] tracking-[-0.03em] text-ink">
@@ -104,7 +114,7 @@ export function Welcome({ onSend, busy, overview, draft }: { onSend: (t: string)
       <Manifesto totals={overview?.totals} />
       <Sphere overview={overview} onAsk={onSend} />
       <Finding overview={overview} />
-      <Promises office={office} />
+      <Promises />
 
       <section ref={closing} className="px-3 sm:px-5" aria-labelledby="closing-title">
         <div className="clip-corners relative mx-auto max-w-[1400px] overflow-hidden rounded-[28px] bg-gradient-to-br from-brand via-brand-2 to-[#c9a6ff] px-6 py-20 text-center text-white sm:rounded-[var(--radius-panel)] sm:py-28">
