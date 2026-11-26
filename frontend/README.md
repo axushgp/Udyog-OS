@@ -1,9 +1,11 @@
-# Kal Aana web app
+# UDYOG-OS Web App
 
-The React app (TypeScript, Vite, Tailwind CSS). It is built into `../kalaana/static/app/`, which is committed, so running
-Kal Aana needs no Node. To change it, see [Changing the app](../docs/setup.md#changing-the-app).
+React 19 + TypeScript + Vite + Tailwind CSS v4 frontend for **UDYOG-OS**.
 
-The live site (kal-aana.gradestone.in) is the same build with `VITE_API_BASE` set to the hosted API and `VITE_OUT_DIR=dist`,
-served from Cloudflare Workers static assets (`wrangler.jsonc`). `worker.js` runs in front of `/api/*` only and caches the
-snapshot's read-only data at the edge; `public/_headers` lets browsers keep the hashed files in `/assets/` for a year. See
-[Hosting](../docs/setup.md#hosting-the-live-site).
+Built into `../udyogos/static/app/` so FastAPI (`uvicorn udyogos.web:app`) serves the entire application from one service without requiring Node in production.
+
+```bash
+pnpm install
+pnpm run dev    # Proxies /api to http://127.0.0.1:8000
+pnpm run build  # Outputs production bundle to ../udyogos/static/app/
+```

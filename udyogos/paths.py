@@ -45,11 +45,10 @@ def get_dpr_dir() -> Path:
 
 
 def resolve_static_app_dir() -> Path | None:
-    """Locate built frontend static assets without modifying frontend/."""
+    """Locate built frontend static assets."""
     candidates = [
         _HERE / "static" / "app",
         _ROOT / "frontend" / "dist",
-        _ROOT / "kalaana" / "static" / "app",
     ]
     for path in candidates:
         if path.is_dir() and (path / "index.html").is_file():

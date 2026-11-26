@@ -130,8 +130,8 @@ async def _gather_tavily_context(
 
     async def _fetch_one(d: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
         did = str(d.get("id") or d.get("name") or "")
-        q = f"{d.get('name', '')} {d.get('designation', '')} {district} {sector} Madhya Pradesh industry".strip()
-        res = await asearch_tavily(q, max_results=3, search_depth="basic", timeout=8)
+        q = f"{d.get('name', '')} {district} {sector} Madhya Pradesh industry 2025 2026".strip()
+        res = await asearch_tavily(q, max_results=2, search_depth="basic", timeout=8)
         return did, res.get("results") or []
 
     pairs = await asyncio.gather(*(_fetch_one(c) for c in candidates), return_exceptions=True)
@@ -151,47 +151,52 @@ def _run_async(coro: Any) -> Any:
         return pool.submit(asyncio.run, coro).result()
 
 
-def _synthesize_bullets_llm(
-    dignitary: dict[str, Any],
-    snippets: list[dict[str, Any]],
+def _synthesize_batch_llm(
+    candidates: list[dict[str, Any]],
+    tavily_hits: dict[str, list[dict[str, Any]]],
     district: str,
     sector: str,
     investment_tier: str,
-) -> list[str] | None:
-    if not is_llm_configured():
-        return None
+) -> dict[str, list[str]]:
+    if not is_llm_configured() or not candidates:
+        return {}
     system = (
-        "You are an industrial investment protocol advisor for Madhya Pradesh. "
-        "Given a dignitary profile and optional live web snippets, write EXACTLY 3 concise, "
-        "specific strategic rationale bullets (each <= 22 words) explaining why to invite/engage them "
-        "for a new manufacturing/warehousing project. Return ONLY a JSON array of 3 strings."
+        "You are an MP industrial investment protocol advisor. "
+        "For each dignitary, write EXACTLY 3 concise, specific strategic rationale bullets (each <= 20 words) "
+        "explaining why to invite them for a factory/warehouse inauguration, citing portfolios, recent actions, or live news. "
+        "Return ONLY valid JSON mapping each dignitary `id` to a list of 3 strings."
     )
-    user = json.dumps(
-        {
-            "project": {"district": district, "sector": sector, "investment_tier": investment_tier},
-            "dignitary": {
-                "name": dignitary.get("name"),
-                "designation": dignitary.get("designation"),
-                "key_connections": dignitary.get("key_connections", []),
-                "recent_actions": dignitary.get("recent_actions", []),
-            },
-            "live_snippets": [s.get("snippet", "") for s in snippets[:3]],
-        },
-        ensure_ascii=False,
-    )
+    payload = {
+        "project": {"district": district, "sector": sector, "tier": investment_tier},
+        "dignitaries": [
+            {
+                "id": str(d.get("id") or d.get("name") or f"dig-{i}"),
+                "name": d.get("name"),
+                "designation": d.get("designation"),
+                "key_connections": (d.get("key_connections") or [])[:3],
+                "recent_actions": (d.get("recent_actions") or [])[:2],
+                "live_news": [s.get("snippet", "")[:160] for s in tavily_hits.get(str(d.get("id") or d.get("name") or ""), [])[:2]],
+            }
+            for i, d in enumerate(candidates, 1)
+        ],
+    }
     try:
-        raw = complete_text(system, user, timeout=15, max_tokens=300)
-        match = re.search(r"\[[\s\S]*\]", raw)
+        raw = complete_text(system, json.dumps(payload, ensure_ascii=False), timeout=12, max_tokens=550)
+        match = re.search(r"\{[\s\S]*\}", raw)
         if not match:
-            return None
+            return {}
         parsed = json.loads(match.group(0))
-        if isinstance(parsed, list):
-            bullets = [str(b).strip() for b in parsed if str(b).strip()][:3]
-            if len(bullets) == 3:
-                return bullets
+        out: dict[str, list[str]] = {}
+        if isinstance(parsed, dict):
+            for k, v in parsed.items():
+                if isinstance(v, list):
+                    bullets = [str(b).strip() for b in v if str(b).strip()][:3]
+                    if len(bullets) == 3:
+                        out[str(k)] = bullets
+        return out
     except (LLMError, ValueError, TypeError) as exc:
-        log.debug("LLM dignitary synthesis fallback: %s", exc)
-    return None
+        log.debug("LLM dignitary batch synthesis fallback: %s", exc)
+    return {}
 
 
 def analyze_dignitaries(
@@ -209,20 +214,21 @@ def analyze_dignitaries(
         key=lambda d: _score_dignitary(d, district, sector, investment_tier),
         reverse=True,
     )
-    top_candidates = scored[:5]
+    top_3 = scored[:3]
 
-    tavily_hits = _run_async(_gather_tavily_context(top_candidates, district, sector))
+    tavily_hits = _run_async(_gather_tavily_context(top_3, district, sector))
     live_enriched = any(bool(v) for v in tavily_hits.values())
+    llm_bullets_map = _synthesize_batch_llm(top_3, tavily_hits, district, sector, investment_tier)
 
     ranked: list[dict[str, Any]] = []
-    for idx, d in enumerate(top_candidates[:3], start=1):
+    for idx, d in enumerate(top_3, start=1):
         did = str(d.get("id") or d.get("name") or f"dig-{idx}")
         snippets = tavily_hits.get(did, [])
         base_score = _score_dignitary(d, district, sector, investment_tier)
         if snippets:
             base_score = min(99.0, round(base_score + 4.0, 1))
 
-        bullets = _synthesize_bullets_llm(d, snippets, district, sector, investment_tier)
+        bullets = llm_bullets_map.get(did)
         if not bullets:
             static_bullets = [str(b).strip() for b in (d.get("invite_rationale") or []) if str(b).strip()]
             bullets = static_bullets[:3] if len(static_bullets) >= 3 else [

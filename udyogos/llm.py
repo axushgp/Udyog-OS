@@ -53,7 +53,6 @@ def is_local_url(url: str) -> bool:
 def configured_model() -> str:
     return (
         os.getenv("UDYOGOS_MODEL", "").strip()
-        or os.getenv("KALAANA_MODEL", "").strip()
         or "openai/gpt-oss-120b"
     )
 

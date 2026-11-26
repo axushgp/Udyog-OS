@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
 interface ImportMetaEnv {
-  /** The API's origin when the pages are hosted apart from it, e.g. https://kalaana-api.gradestone.in */
+  /** Optional API origin when frontend is hosted apart from FastAPI */
   readonly VITE_API_BASE?: string;
 }

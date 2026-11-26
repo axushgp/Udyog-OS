@@ -269,15 +269,15 @@ export function ClearancePipelineCard({ card }: { card: ClearancePipelineData })
             <p className="tnum text-xs text-muted">{completedCount}/{card.stages.length} stages ticked</p>
           </div>
           <div className="grid gap-3">
-            <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[7.5rem_1fr] sm:items-center sm:gap-3">
               <span className="text-xs font-medium text-ink-2">Track 1 · Serial</span>
-              <div className="grid auto-cols-fr grid-flow-col gap-1.5 rounded-xl bg-paper-2/70 p-1.5">
+              <div className="flex flex-wrap gap-1.5 overflow-x-auto rounded-xl bg-paper-2/70 p-1.5 sm:grid sm:auto-cols-fr sm:grid-flow-col">
                 {sequentialStages.map((s) => {
                   const pct = Math.max(18, Math.round((s.estimated_actual_days / maxDays) * 100));
                   return (
                     <div
                       key={s.stage_order}
-                      style={{ width: `${pct}%` }}
+                      style={{ minWidth: `${Math.min(pct, 60)}%` }}
                       className="min-w-fit truncate rounded-lg bg-brand px-2.5 py-1.5 text-[11px] font-medium text-white"
                       title={`${s.clearance_name} (${s.estimated_actual_days}d)`}
                     >
@@ -287,7 +287,7 @@ export function ClearancePipelineCard({ card }: { card: ClearancePipelineData })
                 })}
               </div>
             </div>
-            <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[7.5rem_1fr] sm:items-center sm:gap-3">
               <span className="text-xs font-medium text-kept">Track 2 · Parallel</span>
               <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-paper-2/70 p-1.5 sm:grid-cols-4">
                 {parallelStages.map((s) => (

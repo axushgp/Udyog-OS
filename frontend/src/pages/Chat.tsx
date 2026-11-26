@@ -1,6 +1,6 @@
-// The home page: a chat. The citizen describes their problem; the reply streams in as short text and cards built
-// from the snapshot (kalaana/chat.py). The conversation stays in this browser tab. Before the first question, the
-// page is the scroll story in components/home/.
+// The home page: a chat. The user describes their industrial project; the reply streams in as short text and cards built
+// from UDYOG-OS tools (udyogos/chat.py). The conversation stays in this browser tab. Before the first question, the
+// page renders the Hero, 5-step guided intake, and overview in components/home/.
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CircleAlert, RotateCcw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
