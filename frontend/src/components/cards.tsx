@@ -3,11 +3,42 @@ import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Check, Copy, Mail, Newspaper, Search as SearchIcon } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { ChatCard, ReviewIssue } from "../lib/chat";
+import type { ChatCard } from "../lib/chat";
 import { cn, safeUrl } from "../lib/ui";
 import { Mono } from "./bits";
 import { SearchId } from "./explain";
-import { IssueChart, MapsCard, NumberChecks, PromiseClock, PullQuote, SearchReplay, panel } from "./story";
+import {
+  ClearancePipelineCard,
+  ClusterSynergyCard,
+  DignitaryProtocolCard,
+  DPRReadyCard,
+  FutureReadinessCard,
+  OfficerContactsCard,
+  PanchayatProtocolCard,
+  PollutionAssessmentCard,
+  SubsidyBreakdownCard,
+  SupplyChainGravityCard,
+  VendorRecommendationCard,
+  WarehouseYieldCard,
+  ZoneAssessmentCard,
+} from "./mp-cards";
+import { panel } from "./story";
+
+export {
+  ClearancePipelineCard,
+  ClusterSynergyCard,
+  DignitaryProtocolCard,
+  DPRReadyCard,
+  FutureReadinessCard,
+  OfficerContactsCard,
+  PanchayatProtocolCard,
+  PollutionAssessmentCard,
+  SubsidyBreakdownCard,
+  SupplyChainGravityCard,
+  VendorRecommendationCard,
+  WarehouseYieldCard,
+  ZoneAssessmentCard,
+};
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -38,8 +69,8 @@ function Frame({ label, title, to, children, className }: { label: string; title
 const Caveat = ({ children, className }: { children: ReactNode; className?: string }) =>
   <p className={cn("rounded-2xl bg-amber-soft/80 px-5 py-3.5 text-sm leading-relaxed text-amber", className)}>{children}</p>;
 
-const Empty = ({ children }: { children: ReactNode }) =>
-  <p className="rounded-[1.5rem] bg-paper-2/70 px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">{children}</p>;
+// const Empty = ({ children }: { children: ReactNode }) =>
+//   <p className="rounded-[1.5rem] bg-paper-2/70 px-5 py-4 text-sm leading-relaxed text-muted sm:px-6">{children}</p>;
 
 /** One card of a reply. `named` is false when the card before it in the same reply already named its office. */
 export function Card({ card, onAsk, named = true }: { card: ChatCard; onAsk: (text: string) => void; named?: boolean }) {
@@ -50,36 +81,63 @@ const Named = createContext(true);
 
 function CardBody({ card, onAsk }: { card: ChatCard; onAsk: (text: string) => void }) {
   switch (card.kind) {
-    case "numbers":
-      return (
-        <Frame label="Its numbers" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}>
-          <div className="grid gap-3 [&>*]:min-w-0">
-            <NumberChecks card={card.card} active />
-            <MapsCard card={card.card} />
-          </div>
-        </Frame>
-      );
-    case "ai":
-      return <Frame label="What Google's AI told citizens" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}><SearchReplay card={card.card} active /></Frame>;
-    case "unchecked":
-      return (
-        <Frame label="What Google's AI told citizens" title={card.card.label}>
-          <Empty>This office's Google search didn't complete when we ran it (it failed three times), so there's no AI answer to show.</Empty>
-        </Frame>
-      );
-    case "wait":
-      return (
-        <Frame label="The time limit" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}>
-          <PromiseClock card={card.card} active />
-          {card.caveats.map((c) => <Caveat key={c} className="mt-3">{c}</Caveat>)}
-        </Frame>
-      );
-    case "reviews":
-      return <Reviews card={card} />;
+    // Legacy RTO card cases commented out for UDYOG-OS MP industrial intelligence:
+    // case "numbers":
+    //   return (
+    //     <Frame label="Its numbers" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}>
+    //       <div className="grid gap-3 [&>*]:min-w-0">
+    //         <NumberChecks card={card.card} active />
+    //         <MapsCard card={card.card} />
+    //       </div>
+    //     </Frame>
+    //   );
+    // case "ai":
+    //   return <Frame label="What Google's AI told citizens" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}><SearchReplay card={card.card} active /></Frame>;
+    // case "unchecked":
+    //   return (
+    //     <Frame label="What Google's AI told citizens" title={card.card.label}>
+    //       <Empty>This office's Google search didn't complete when we ran it (it failed three times), so there's no AI answer to show.</Empty>
+    //     </Frame>
+    //   );
+    // case "wait":
+    //   return (
+    //     <Frame label="The time limit" title={card.card.label} to={`/office/${encodeURIComponent(card.card.id)}`}>
+    //       <PromiseClock card={card.card} active />
+    //       {card.caveats.map((c) => <Caveat key={c} className="mt-3">{c}</Caveat>)}
+    //     </Frame>
+    //   );
+    // case "reviews":
+    //   return <Reviews card={card} />;
+    // case "report":
+    //   return <Report card={card} />;
+    case "zone_assessment":
+      return <ZoneAssessmentCard card={card} />;
+    case "subsidy_breakdown":
+      return <SubsidyBreakdownCard card={card} />;
+    case "clearance_pipeline":
+      return <ClearancePipelineCard card={card} />;
+    case "officer_contacts":
+      return <OfficerContactsCard card={card} />;
+    case "pollution_assessment":
+      return <PollutionAssessmentCard card={card} />;
+    case "cluster_synergy":
+      return <ClusterSynergyCard card={card} />;
+    case "vendor_recommendation":
+      return <VendorRecommendationCard card={card} />;
+    case "dignitary_protocol":
+      return <DignitaryProtocolCard card={card} />;
+    case "dpr_ready":
+      return <DPRReadyCard card={card} />;
+    case "future_readiness":
+      return <FutureReadinessCard card={card} />;
+    case "supply_chain_gravity":
+      return <SupplyChainGravityCard card={card} />;
+    case "panchayat_protocol":
+      return <PanchayatProtocolCard card={card} />;
+    case "warehouse_yield":
+      return <WarehouseYieldCard card={card} />;
     case "letter":
       return <Letter card={card} />;
-    case "report":
-      return <Report card={card} />;
     case "search":
       return <Search card={card} />;
     case "busy":
@@ -114,45 +172,13 @@ function CardBody({ card, onAsk }: { card: ChatCard; onAsk: (text: string) => vo
           </div>
         </Frame>
       );
+    default:
+      return null;
   }
 }
 
-function Reviews({ card }: { card: Extract<ChatCard, { kind: "reviews" }> }) {
-  if (!card.sampled) {
-    return <Frame label="What reviewers report" title={card.label}><Empty>This office's reviews weren't sampled, so there's nothing to report.</Empty></Frame>;
-  }
-  const quoted = [...card.issues.filter((i) => i.polarity === "problem"), ...card.issues.filter((i) => i.polarity !== "problem")].filter((i) => i.quotes.length);
-  return (
-    <Frame label="What reviewers report" title={card.label} to={`/office/${encodeURIComponent(card.office_id)}`}>
-      <div className={cn(panel, "p-5 sm:p-8")}>
-        <p className="serif text-[1.35rem] leading-snug text-ink">
-          <span className="text-broken">{card.problem} of {card.window}</span> recent Google reviews with text report a problem
-          {card.span && <span className="text-ink-2"> ({card.span[0]} to {card.span[1]})</span>}.
-        </p>
-        <p className="mt-2 text-sm text-muted">{!card.enough && "That's too few reviews to read much into. "}Each review is one person's account, and reviewers are self-selected.</p>
-        <IssueChart className="mt-6" issues={card.issues} of={card.window ?? card.issues[0]?.of ?? 0} />
-        {quoted.length > 0 && (
-          <div className="mt-8 grid gap-8 border-t border-rule/70 pt-7 md:grid-cols-2">
-            {quoted.map((i) => <IssueQuote key={i.category} issue={i} />)}
-          </div>
-        )}
-      </div>
-    </Frame>
-  );
-}
-
-function IssueQuote({ issue }: { issue: ReviewIssue }) {
-  const q = issue.quotes[0];
-  const bad = issue.polarity === "problem";
-  return (
-    <div>
-      <p className={cn("mb-2 text-[13px] font-medium", bad ? "text-broken" : "text-kept")}>{issue.label}</p>
-      <PullQuote tone={bad ? "broken" : "kept"} text={q.text} evidence={q.evidence} limit={220}
-        caption={<>{q.rating ? `${q.rating}★ · ` : ""}Google review, {q.date}</>}
-        links={safeUrl(q.link) && <a href={safeUrl(q.link)}>Read it</a>} />
-    </div>
-  );
-}
+// Legacy RTO card renderers (Reviews, IssueQuote) commented out for UDYOG-OS.
+// function Reviews({ card }: { card: Extract<ChatCard, { kind: "reviews" }> }) { ... }
 
 function Letter({ card }: { card: Extract<ChatCard, { kind: "letter" }> }) {
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
@@ -195,29 +221,8 @@ function Letter({ card }: { card: Extract<ChatCard, { kind: "letter" }> }) {
   );
 }
 
-function Report({ card }: { card: Extract<ChatCard, { kind: "report" }> }) {
-  const h = card.headline;
-  const stats: [number, number, string][] = [
-    [h.listing_no_phone, h.listed, "Google Maps listings show no phone"],
-    [h.listing_official_phone, h.listed, "listings show the number the department publishes"],
-    [h.ai_first_number_right, h.ai_overviews, "AI Overviews led with the office's own number"],
-    [h.ai_mode_first_number_right, h.ai_mode_answers, "AI Mode answers led with it"],
-  ];
-  return (
-    <Frame label="Report card" title={`All ${h.offices} ${card.plural}`}>
-      <div className={cn(panel, "grid gap-px overflow-hidden bg-rule/70 sm:grid-cols-2")}>
-        {stats.filter(([, of]) => of > 0).map(([n, of, label]) => (
-          <div key={label} className="bg-card px-5 py-6 sm:px-7 sm:last:odd:col-span-2">
-            <p className="serif text-5xl leading-none tracking-[-0.03em]"><span className="tnum">{n}</span><span className="text-2xl text-muted"> of {of}</span></p>
-            <div className="mt-4 h-1 overflow-hidden rounded-full bg-paper-2" aria-hidden><div className="h-full rounded-full bg-brand" style={{ width: `${(n / of) * 100}%` }} /></div>
-            <p className="mt-3 text-sm leading-snug text-ink-2">{label}</p>
-          </div>
-        ))}
-      </div>
-      <Link to={`/offices?type=${card.office_type}`} className="group mt-4 inline-flex items-center gap-1 px-1 text-[13px] font-medium text-brand transition-colors hover:text-ink">Every office, ranked <ArrowRight className="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5" aria-hidden /></Link>
-    </Frame>
-  );
-}
+// Legacy RTO Report card renderer commented out for UDYOG-OS.
+// function Report({ card }: { card: Extract<ChatCard, { kind: "report" }> }) { ... }
 
 /** When a live search ran: "just now" for a fresh one, else the time it was cached (within the hour). */
 const when = (card: { fresh: boolean; searched_at: string }) => {
