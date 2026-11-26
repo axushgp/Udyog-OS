@@ -6,6 +6,153 @@ export interface ReviewIssue {
   category: string; label: string; polarity: "problem" | "positive"; count: number; of: number;
   quotes: { text: string; date: string; rating: number | null; link: string; evidence: string }[];
 }
+
+export interface ZoneAssessmentCard {
+  kind: "zone_assessment";
+  query: { location: string; sector: string; plant_type: string; land_area_acres: number };
+  recommended_zone: {
+    zone_id: string; name: string; district: string; managing_authority: string; zone_type: string;
+    fit_score: number; land_rate_inr_per_sqm: number; estimated_land_cost_cr: number; available_contiguous_acres: number;
+  };
+  infrastructure: {
+    power_substation: string; power_tariff_inr_per_kwh: number; water_source: string; water_allocation_kld: number;
+    cetp_connected: boolean; cetp_capacity_mld: number; road_connectivity: string; rail_icd_distance_km: number; nearest_airport_km: number;
+  };
+  alternative_zones: { zone_id: string; name: string; district: string; fit_score: number; land_rate_inr_per_sqm: number }[];
+  risk_flags: string[];
+}
+
+export interface SubsidyBreakdownCard {
+  kind: "subsidy_breakdown";
+  inputs: { district: string; sector: string; capex_cr: number; employment_count: number; investment_tier: string };
+  policy_framework: string;
+  total_incentive_cr: number;
+  effective_capex_reduction_pct: number;
+  incentive_items: { id: string; name: string; amount_cr: number; disbursement_schedule: string; eligibility_basis: string }[];
+  special_sector_boosters: string[];
+}
+
+export interface ClearancePipelineCard {
+  kind: "clearance_pipeline";
+  context: { sector: string; zone_type: string; investment_tier: string };
+  single_window_portal: string;
+  total_estimated_days: number;
+  critical_path_days: number;
+  stages: {
+    stage_order: number; clearance_name: string; authority: string; portal: string;
+    statutory_sla_days: number; estimated_actual_days: number; parallel_eligible: boolean;
+    dependencies: string[]; status: string;
+  }[];
+}
+
+export interface OfficerContactsCard {
+  kind: "officer_contacts";
+  district: string;
+  requested_clearances: string[];
+  officers: {
+    department: string; clearance_type: string; designation: string; office_address: string;
+    phone: string; email: string; escalation_officer: string; visiting_hours: string;
+  }[];
+}
+
+export interface PollutionAssessmentCard {
+  kind: "pollution_assessment";
+  inputs: { sector: string; process_description: string; effluent_type: string };
+  cpcb_category: string;
+  eia_notification_required: boolean;
+  zld_mandated: boolean;
+  cetp_connection_eligible: boolean;
+  cetp_facility: string;
+  consent_fees_estimate_inr: number;
+  required_mitigation_controls: string[];
+  compliance_risks: string[];
+}
+
+export interface ClusterSynergyCard {
+  kind: "cluster_synergy";
+  sector: string;
+  zone: string;
+  cluster_maturity_score: number;
+  anchor_oems: { name: string; distance_km: number; relationship: string }[];
+  upstream_suppliers: { name: string; category: string; count_in_cluster: number }[];
+  shared_ecosystem_assets: string[];
+  synergy_benefits: string[];
+}
+
+export interface VendorRecommendationCard {
+  kind: "vendor_recommendation";
+  query: { plant_type: string; construction_scope: string; sector: string; district: string };
+  vendors: {
+    name: string; category: string; location: string; indicative_cost_range: string;
+    lead_time_weeks: number; mp_track_record: string; rating: number;
+  }[];
+  procurement_notes: string[];
+}
+
+export interface DignitaryProtocolCard {
+  kind: "dignitary_protocol";
+  context: { district: string; sector: string; investment_tier: string };
+  recommended_forum: string;
+  key_stakeholders: { role: string; relevance: string; engagement_protocol: string }[];
+  protocol_checklist: string[];
+}
+
+export interface DPRReadyCard {
+  kind: "dpr_ready";
+  dpr_id: string;
+  project_name: string;
+  target_location: string;
+  capex_cr: number;
+  projected_subsidies_cr: number;
+  net_effective_capex_cr: number;
+  sections_included: string[];
+  export_formats: string[];
+  download_url: string;
+  bankability_score: number;
+}
+
+export interface FutureReadinessCard {
+  kind: "future_readiness";
+  sector: string;
+  overall_score: number;
+  readiness_tier: string;
+  dimensions: { name: string; score: number; status: string; recommendation: string }[];
+  inputs_evaluated: { construction_specs: Record<string, unknown>; energy_plan: Record<string, unknown> };
+}
+
+export interface SupplyChainGravityCard {
+  kind: "supply_chain_gravity";
+  inputs: { zone_id: string; raw_material_origin: string; customer_region: string; product_type: string };
+  gravity_score: number;
+  inbound_corridor: { origin: string; distance_km: number; transit_hours: number; cost_per_ton_inr: number; mode: string };
+  outbound_corridor: { destination: string; distance_km: number; transit_hours: number; cost_per_ton_inr: number; mode: string };
+  multimodal_nodes: { node: string; distance_km: number; capability: string }[];
+  logistics_advantage_pct: number;
+}
+
+export interface PanchayatProtocolCard {
+  kind: "panchayat_protocol";
+  zone_id: string;
+  plant_type: string;
+  friction_risk_level: string;
+  panchayat_noc_required: boolean;
+  reason: string;
+  adjacent_villages: { name: string; distance_km: number; sensitivity: string }[];
+  community_mitigation_steps: string[];
+}
+
+export interface WarehouseYieldCard {
+  kind: "warehouse_yield";
+  inputs: { zone_id: string; area_sqft: number; storage_type: string; target_tenant_type: string };
+  market_rent_inr_per_sqft_month: number;
+  estimated_build_capex_cr: number;
+  annual_gross_rent_cr: number;
+  gross_rental_yield_pct: number;
+  projected_irr_pct: number;
+  occupancy_benchmark_pct: number;
+  demand_drivers: string[];
+}
+
 export type ChatCard =
   | { kind: "numbers"; card: StoryCard }
   | { kind: "ai"; card: StoryCard }
@@ -23,7 +170,20 @@ export type ChatCard =
   | { kind: "search"; query: string; official_only: boolean; no_official: boolean; search_id: string; searched_at: string; fresh: boolean;
       results: { title: string; link: string; domain: string; official: boolean; snippet: string; date: string }[] }
   | { kind: "news"; query: string; search_id: string; searched_at: string; fresh: boolean;
-      results: { title: string; link: string; domain: string; source: string; date: string; official: boolean }[] };
+      results: { title: string; link: string; domain: string; source: string; date: string; official: boolean }[] }
+  | ZoneAssessmentCard
+  | SubsidyBreakdownCard
+  | ClearancePipelineCard
+  | OfficerContactsCard
+  | PollutionAssessmentCard
+  | ClusterSynergyCard
+  | VendorRecommendationCard
+  | DignitaryProtocolCard
+  | DPRReadyCard
+  | FutureReadinessCard
+  | SupplyChainGravityCard
+  | PanchayatProtocolCard
+  | WarehouseYieldCard;
 
 export type Part = { type: "text"; text: string } | { type: "card"; card: ChatCard };
 export interface Reply { parts: Part[]; status: string | null; by: string | null; note: string; error: string | null; memory: string; done: boolean }
@@ -112,12 +272,16 @@ export function saveConversation(messages: Message[]): void {
 export const readerLabel = (by: string | null) => !by || by === "none" ? "" : by === "rules" ? "Answered from Kal Aana's saved data (no AI model)"
   : / \((?:cloud, Claude|OpenAI-compatible) API\)$/.test(by) ? `Written by ${by}` : `Read by ${by}; the cards were chosen by Kal Aana's rules`;
 
-/** The office a card is about, if it is about one. */
+/** The office or zone a card is about, if it is about one. */
 export function cardOffice(card: ChatCard): string | null {
   switch (card.kind) {
     case "numbers": case "ai": case "unchecked": case "wait": return card.card.label;
     case "reviews": case "busy": return card.label;
     case "letter": return card.to.label;
+    case "zone_assessment": return card.recommended_zone.name;
+    case "officer_contacts": return card.district;
+    case "cluster_synergy": return card.zone;
+    case "panchayat_protocol": return card.zone_id;
     default: return null;
   }
 }
