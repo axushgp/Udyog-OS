@@ -20,13 +20,13 @@ export default function NotFound() {
           <Reveal delay={0.1}>
             <p className="mt-6 max-w-[44ch] text-lg leading-relaxed text-ink-2">
               Nothing lives at <span className="rounded-md [overflow-wrap:anywhere] bg-paper-2 px-1.5 py-0.5 font-mono text-[0.85em] text-ink">{pathname}</span>.
-              The rest of Kal Aana is open today.
+              The rest of UDYOG-OS is open today.
             </p>
             <p className="mt-9 flex flex-wrap gap-3">
               <Link to="/" className="group inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 font-semibold text-paper shadow-[var(--shadow-soft)] transition hover:brightness-110">
-                Ask Kal Aana <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                Ask UDYOG-OS <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
-              <Link to="/offices" className="inline-flex rounded-full border border-rule bg-card px-5 py-3 font-semibold transition hover:border-ink-2">Every office</Link>
+              <Link to="/zones" className="inline-flex rounded-full border border-rule bg-card px-5 py-3 font-semibold transition hover:border-ink-2">Industrial zones</Link>
             </p>
           </Reveal>
         </div>

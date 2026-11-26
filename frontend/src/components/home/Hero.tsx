@@ -14,7 +14,7 @@ import { cn } from "../../lib/ui";
 const Scene = lazy(() => import("./hero/Scene"));
 
 const ease = [0.16, 1, 0.3, 1] as const;
-const LINES = ["Namaste,", "Madhya Pradesh"];
+const LINES = ["Madhya Pradesh mein factory lagao.", "Sab kuch yahan."];
 const SWIRL_MS = 620;
 
 /** WebGL2 is what three needs; checked once, before any of its code is fetched. */
@@ -129,17 +129,23 @@ export function Hero({ onSend, busy, draft, inputRef, askRef }: {
         <div aria-hidden className="kh-grain pointer-events-none absolute inset-0" />
 
         <div className="relative flex h-full flex-col items-center justify-center px-4 pb-6 text-center sm:px-8 sm:pb-10">
-          <h1 id="hero-title" className="display text-[clamp(3.4rem,10.5vw,9.5rem)] leading-[0.9] tracking-[-0.045em] text-ink">
+          <h1 id="hero-title" className="display max-w-5xl text-[clamp(2.35rem,6vw,5.4rem)] leading-[0.98] tracking-[-0.04em] text-ink">
             {LINES.map((w, i) => (
               <span key={w} className="-mb-[0.12em] block overflow-hidden pb-[0.12em]">
                 <motion.span {...line(i)} className="block">
-                  {w}{i === 1 && <span className="text-pop">.</span>}
+                  {i === 1 ? (
+                    <>
+                      Sab kuch yahan<span className="text-pop">.</span>
+                    </>
+                  ) : (
+                    w
+                  )}
                 </motion.span>
               </span>
             ))}
           </h1>
-          <motion.p {...rise(0.75)} className="mt-5 max-w-md text-[1.05rem] leading-relaxed text-ink-2 sm:mt-7 sm:text-xl">
-            End-to-end Industrial OS for manufacturers in Madhya Pradesh.
+          <motion.p {...rise(0.75)} className="mt-5 max-w-xl text-[1.05rem] leading-relaxed text-ink-2 sm:mt-7 sm:text-xl">
+            UDYOG-OS — End-to-End Manufacturing &amp; Warehousing OS for Madhya Pradesh.
           </motion.p>
 
           <motion.div ref={askRef} {...rise(1.05)} className="mt-8 w-full max-w-[760px] sm:mt-11">

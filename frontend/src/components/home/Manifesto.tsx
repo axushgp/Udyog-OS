@@ -1,16 +1,21 @@
-// What UDYOG-OS is, in one paragraph that sharpens word by word as it scrolls past. The counts come from the API.
+// What UDYOG-OS is, in one paragraph that sharpens word by word as it scrolls past.
 import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
-import { Landmark, LockKeyhole, ReceiptText, Search, UsersRound, type LucideIcon } from "lucide-react";
+import { Compass, Factory, IndianRupee, LockKeyhole, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Fragment, useRef, type ReactNode } from "react";
 import type { Totals } from "../../lib/api";
 
-type Piece = string | { icon: LucideIcon; tone: string } | { n: keyof Totals };
+type Piece = string | { icon: LucideIcon; tone: string };
 
 const TEXT: Piece[] = [
-  "UDYOG-OS checks what", { icon: Landmark, tone: "bg-wash text-brand" }, { n: "offices" }, "industrial offices promise against what",
-  { icon: Search, tone: "bg-pop-soft text-[#9a5b00]" }, "public records show and what", { icon: UsersRound, tone: "bg-kept-soft text-kept" },
-  "manufacturers report. The evidence comes from", { icon: ReceiptText, tone: "bg-wash text-brand" }, { n: "searches" },
-  "saved records and the departments' own directories. It's free, needs no login, and keeps no record of your conversation.",
+  "Madhya Pradesh sits at India's geographic centre with surplus industrial power, DMIC corridors, and",
+  { icon: Factory, tone: "bg-wash text-brand" },
+  "plug-and-play clusters from Pithampur to Dewas and Mandideep. Yet manufacturers lose months navigating scattered portals, missed",
+  { icon: IndianRupee, tone: "bg-pop-soft text-[#9a5b00]" },
+  "MPIPP subsidies, and opaque clearance timelines. UDYOG-OS eliminates setup friction—combining",
+  { icon: Compass, tone: "bg-kept-soft text-kept" },
+  "site intelligence, Lok Seva SLAs, verified local vendors, and bank-ready DPRs",
+  { icon: ShieldCheck, tone: "bg-wash text-brand" },
+  "in one fast, private workspace that keeps no record of your plans.",
   { icon: LockKeyhole, tone: "bg-pop-soft text-[#9a5b00]" },
 ];
 
@@ -22,7 +27,7 @@ function Word({ children, progress, at, reduce }: { children: ReactNode; progres
   return <motion.span style={{ opacity, filter }} className="inline-block">{children}</motion.span>;
 }
 
-export function Manifesto({ totals }: { totals: Totals | undefined }) {
+export function Manifesto({ totals: _totals }: { totals?: Totals | undefined }) {
   const reduce = !!useReducedMotion();
   const ref = useRef<HTMLParagraphElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.5"] });
@@ -30,22 +35,19 @@ export function Manifesto({ totals }: { totals: Totals | undefined }) {
   const tokens = TEXT.flatMap<Piece>((p) => typeof p === "string" ? p.split(" ") : [p]);
   const n = tokens.length;
   return (
-    <section className="mx-auto max-w-[1180px] px-5 pb-24 pt-24 sm:px-8 sm:pb-36 sm:pt-40">
-      <p ref={ref} className="display text-[clamp(2rem,4.6vw,4.1rem)] leading-[1.12] tracking-[-0.03em]">
+    <section className="mx-auto max-w-[1180px] px-5 pb-24 pt-24 sm:px-8 sm:pb-36 sm:pt-36">
+      <p ref={ref} className="display text-[clamp(1.9rem,4.3vw,3.8rem)] leading-[1.14] tracking-[-0.03em]">
         <span className="sr-only">
-          {TEXT.map((p) => typeof p === "string" ? p : "n" in p ? (totals ? totals[p.n] : "") : "").join(" ").replace(/\s+/g, " ")}
+          {TEXT.map((p) => typeof p === "string" ? p : "").join(" ").replace(/\s+/g, " ")}
         </span>
         <span aria-hidden>
           {tokens.map((t, i) => {
             const at: [number, number] = [i / n, Math.min(1, (i + 2) / n)];
-            const body = typeof t === "string" ? t
-              : "icon" in t ? (
-                <span className={`relative top-[-0.08em] inline-grid size-[0.92em] place-items-center rounded-full align-middle ${t.tone}`}>
-                  <t.icon className="size-[0.48em]" strokeWidth={2.2} />
-                </span>
-              ) : (
-                <span className="tnum inline-block min-w-[1.2ch] text-brand">{totals ? String(totals[t.n]) : " "}</span>
-              );
+            const body = typeof t === "string" ? t : (
+              <span className={`relative top-[-0.08em] inline-grid size-[0.92em] place-items-center rounded-full align-middle ${t.tone}`}>
+                <t.icon className="size-[0.48em]" strokeWidth={2.2} />
+              </span>
+            );
             return <Fragment key={i}><Word progress={scrollYProgress} at={at} reduce={reduce}>{body}</Word>{" "}</Fragment>;
           })}
         </span>

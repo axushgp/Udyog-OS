@@ -5,50 +5,66 @@ import { ArrowUpRight, Menu as MenuIcon, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { apiUrl, useJSON, type Overview } from "../lib/api";
-import { WORDMARKS } from "../lib/wordmarks";
-import { MAPS, cn, toneBg } from "../lib/ui";
+import { BRAND, WORDMARKS } from "../lib/wordmarks";
+import { cn } from "../lib/ui";
+import { CORE_ZONES, ZONE_COLORS, parseZonesResponse, type IndustrialZone, type ZoneCategory } from "../lib/zones";
 
-export function OfficeSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const { data } = useJSON<Overview>("/api/overview");
+const CATEGORIES: ZoneCategory[] = ["SEZ", "Established MIDC", "Upcoming"];
+
+export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const [zones, setZones] = useState<IndustrialZone[]>(CORE_ZONES);
   const navigate = useNavigate();
   const go = (to: string) => { onOpenChange(false); navigate(to); };
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    fetch(apiUrl("/api/zones"))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((payload) => { if (!cancelled) setZones(parseZonesResponse(payload)); })
+      .catch(() => { /* keep CORE_ZONES fallback */ });
+    return () => { cancelled = true; };
+  }, [open]);
+
   const kbd = "inline-grid h-5 min-w-5 place-items-center rounded-md border border-rule bg-card px-1 font-mono text-[10px] text-ink-2 shadow-[0_1px_0_var(--color-rule)]";
   const heading = "[&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:flex [&_[cmdk-group-heading]]:items-center [&_[cmdk-group-heading]]:gap-2 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-muted";
   const item = "group flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-ink-2 transition-colors duration-150 data-[selected=true]:bg-wash data-[selected=true]:text-ink";
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        {/* Enter transitions use @starting-style (Tailwind's starting: variant), so no animation library is needed here. */}
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[3px] transition-opacity duration-300 starting:opacity-0" />
-        <Dialog.Content className="fixed left-1/2 top-[12vh] bg-card/[0.93] backdrop-blur-2xl backdrop-saturate-150 z-50 w-[min(660px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[1.6rem] border border-rule/80 shadow-[var(--shadow-float)] outline-none transition-[opacity,transform,scale] duration-300 ease-[var(--ease-out-expo)] starting:scale-[0.97] starting:opacity-0">
-          <Dialog.Title className="sr-only">Find an office</Dialog.Title>
-          <Dialog.Description className="sr-only">Type an office name or code, then press Enter to open its page.</Dialog.Description>
-          <Command label="Find an office" className="flex flex-col" loop>
+        <Dialog.Content className="fixed left-1/2 top-[12vh] z-50 w-[min(660px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[1.6rem] border border-rule/80 bg-card/[0.93] shadow-[var(--shadow-float)] outline-none backdrop-blur-2xl backdrop-saturate-150 transition-[opacity,transform,scale] duration-300 ease-[var(--ease-out-expo)] starting:scale-[0.97] starting:opacity-0">
+          <Dialog.Title className="sr-only">Find an industrial zone</Dialog.Title>
+          <Dialog.Description className="sr-only">Type a zone name, district, or sector, then press Enter to open it on the map.</Dialog.Description>
+          <Command label="Find an industrial zone" className="flex flex-col" loop>
             <div className="flex items-center gap-3 border-b border-rule/80 px-5">
               <Search className="size-[18px] shrink-0 text-brand" aria-hidden />
-              <Command.Input autoFocus placeholder="Find an office: KA-05, Yelahanka, Basavanagudi" className="h-[3.75rem] min-w-0 flex-1 bg-transparent text-[1.05rem] text-ink outline-none placeholder:text-muted" />
+              <Command.Input autoFocus placeholder="Find a zone: Pithampur, Dewas, Sanwer Road, Pharma SEZ" className="h-[3.75rem] min-w-0 flex-1 bg-transparent text-[1.05rem] text-ink outline-none placeholder:text-muted" />
               <button type="button" onClick={() => onOpenChange(false)} className={cn(kbd, "cursor-pointer px-1.5 hover:text-ink")} aria-label="Close">esc</button>
             </div>
             <Command.List className="max-h-[min(56vh,480px)] scroll-py-2 overflow-y-auto overscroll-contain px-2 pb-2">
               <Command.Empty className="px-6 py-12 text-center">
-                <span className="serif block text-2xl text-ink">No office matches.</span>
-                <span className="mt-1 block text-sm text-muted">Try a code like KA-03, or part of a name.</span>
+                <span className="serif block text-2xl text-ink">No matching zone.</span>
+                <span className="mt-1 block text-sm text-muted">Try Pithampur, Dewas, Sanwer Road, or a sector like Pharma.</span>
               </Command.Empty>
-              {!data && <Command.Loading><p className="px-3 py-6 text-sm text-muted">Loading offices…</p></Command.Loading>}
-              {data && Object.entries(data.types).map(([type, t]) => (
-                <Command.Group key={type} heading={t.profile.plural[0].toUpperCase() + t.profile.plural.slice(1)} className={heading}>
-                  {data.offices.filter((o) => o.type === type).map((o) => (
-                    <Command.Item key={o.id} value={`${o.label} ${o.id}`} onSelect={() => go(`/office/${o.id}`)} className={item}>
-                      <span className={cn("size-2.5 shrink-0 rounded-full ring-4 ring-transparent transition group-data-[selected=true]:ring-current/10",
-                        o.maps === "no_listing" ? "border-2 border-broken" : toneBg[MAPS[o.maps].tone])} aria-hidden />
-                      <span className="min-w-0 flex-1 truncate font-medium">{o.label}</span>
-                      <span className="hidden text-xs text-muted sm:inline">{MAPS[o.maps].short}</span>
-                      {o.score !== null && <span className="tnum w-7 text-right font-mono text-[11px] text-muted" title="Listing score">{o.score}</span>}
-                      <span className={cn(kbd, "opacity-0 transition-opacity group-data-[selected=true]:opacity-100")} aria-hidden>↵</span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              ))}
+              {CATEGORIES.map((cat) => {
+                const groupZones = zones.filter((z) => z.category === cat);
+                if (!groupZones.length) return null;
+                return (
+                  <Command.Group key={cat} heading={cat} className={heading}>
+                    {groupZones.map((z) => (
+                      <Command.Item key={z.id} value={`${z.name} ${z.district} ${z.dominantSector} ${z.category}`} onSelect={() => go(`/map?zone=${encodeURIComponent(z.id)}`)} className={item}>
+                        <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: ZONE_COLORS[z.category] }} aria-hidden />
+                        <span className="min-w-0 flex-1 truncate font-medium">{z.name}</span>
+                        <span className="hidden text-xs text-muted sm:inline">{z.district}</span>
+                        <span className="tnum text-[11px] font-mono text-muted">{z.availableArea}</span>
+                        <span className={cn(kbd, "opacity-0 transition-opacity group-data-[selected=true]:opacity-100")} aria-hidden>↵</span>
+                      </Command.Item>
+                    ))}
+                  </Command.Group>
+                );
+              })}
               <Command.Group heading="Pages" className={heading}>
                 {nav.map((n) => (
                   <Command.Item key={n.to} value={`page ${n.label}`} onSelect={() => go(n.to)} className={item}>
@@ -64,8 +80,11 @@ export function OfficeSearch({ open, onOpenChange }: { open: boolean; onOpenChan
               <span className="flex items-center gap-1.5"><kbd className={kbd}>↵</kbd> open</span>
               <span className="hidden items-center gap-1.5 sm:flex"><kbd className={kbd}>esc</kbd> close</span>
               <span className="ml-auto hidden items-center gap-3 sm:flex">
-                {(["no_phone", "other", "official"] as const).map((s) => (
-                  <span key={s} className="flex items-center gap-1.5"><span className={cn("size-1.5 rounded-full", toneBg[MAPS[s].tone])} aria-hidden />{MAPS[s].short}</span>
+                {CATEGORIES.map((c) => (
+                  <span key={c} className="flex items-center gap-1.5">
+                    <span className="size-1.5 rounded-full" style={{ backgroundColor: ZONE_COLORS[c] }} aria-hidden />
+                    {c === "Established MIDC" ? "MIDC" : c}
+                  </span>
                 ))}
               </span>
             </div>
@@ -77,20 +96,18 @@ export function OfficeSearch({ open, onOpenChange }: { open: boolean; onOpenChan
 }
 
 const nav = [
-  { to: "/", label: "Ask", end: true, note: "Describe your problem, get the evidence" },
-  { to: "/map", label: "Map", note: "Every office, and what Google shows for it" },
-  { to: "/offices", label: "Offices", note: "Report cards, office by office" },
-  { to: "/method", label: "Method", note: "How the data was gathered and checked" },
+  { to: "/", label: "Ask", end: true, note: "Site selection, MPIPP subsidies, clearances & DPR" },
+  { to: "/map", label: "Map", note: "MP industrial zones, SEZs, land rates & CETP status" },
+  { to: "/zones", label: "Zones", note: "Explore Indore–Malwa & MP industrial clusters" },
+  { to: "/how-it-works", label: "How it works", note: "How UDYOG-OS verifies policy & zone intelligence" },
 ];
 
-const HOME_TITLE = document.title;  // the title in index.html, restored on the chat
+const HOME_TITLE = document.title;
 const ease = [0.16, 1, 0.3, 1] as const;
 
-/** The wordmark: "Kal Aana" hand-lettered, as outlines (src/lib/wordmarks.ts). With `cycle` it turns between English
- *  and Kannada, the old word wiped away and the new one written in, left to right, like a pen (index.css); the box keeps the widest one's width, so nothing beside it moves. Size it by height. */
+/** The UDYOG-OS wordmark. With `cycle` it alternates cleanly between English and Devanagari. */
 export function Wordmark({ className, cycle }: { className?: string; cycle?: boolean }) {
   const reduce = useReducedMotion();
-  // `turn` counts changes, so each new word mounts fresh and plays its writing-in once; the first word just sits there.
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (!cycle || reduce) return;
@@ -98,18 +115,11 @@ export function Wordmark({ className, cycle }: { className?: string; cycle?: boo
     return () => clearInterval(t);
   }, [cycle, reduce]);
   const marks = cycle ? WORDMARKS : WORDMARKS.slice(0, 1);
-  const shown = turn % marks.length, leaving = turn ? (turn - 1) % marks.length : -1;
+  const shown = marks[turn % marks.length];
   return (
-    <span role="img" aria-label="Kal Aana" className={cn("inline-grid items-center justify-items-start", className)}>
-      {marks.map((m, n) => (
-        // Every word stays in the box (the idle one invisible), so the box keeps the widest word's width from the first
-        // paint and nothing beside it shifts. Kannada sits a little smaller, so its vowel signs match the English size.
-        <svg key={`${m.lang}-${n === shown ? turn : n === leaving ? turn - 1 : "idle"}`} viewBox={`0 0 ${m.w} ${m.h}`} aria-hidden
-          className={cn("col-start-1 row-start-1 w-auto", m.lang === "en" ? "h-full" : "h-[80%]",
-            n !== shown && n !== leaving ? "invisible" : turn > 0 && (n === shown ? "wm-write" : "wm-erase"))}>
-          <path fill="currentColor" d={m.d} />
-        </svg>
-      ))}
+    <span role="img" aria-label={BRAND.name} className={cn("inline-flex items-center gap-2 font-bold tracking-[-0.03em] text-ink", className)}>
+      <span className="inline-grid size-7 place-items-center rounded-lg bg-brand text-[11px] font-bold tracking-tight text-paper">UO</span>
+      <span className="display text-[1.2rem] leading-none">{shown.label}</span>
     </span>
   );
 }
@@ -149,7 +159,6 @@ function MobileMenu({ open, onOpenChange, onSearch }: { open: boolean; onOpenCha
         {open && (
           <Dialog.Portal forceMount>
             <Dialog.Content forceMount aria-describedby={undefined} className="fixed inset-0 z-50 outline-none">
-              {/* One clipped layer holds everything, so the whole sheet grows from the Menu button and shrinks back into it together. */}
               <motion.div className="absolute inset-0 flex flex-col overflow-y-auto bg-paper px-5 pb-8 pt-4"
                 initial={{ clipPath: "circle(0% at 84% 6%)" }} animate={{ clipPath: "circle(150% at 84% 6%)" }}
                 exit={{ clipPath: "circle(0% at 84% 6%)", transition: { duration: 0.38, ease: [0.7, 0, 0.84, 0] } }}
@@ -175,7 +184,7 @@ function MobileMenu({ open, onOpenChange, onSearch }: { open: boolean; onOpenCha
                 </nav>
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.5, delay: 0.4 }}>
                   <button onClick={() => { onOpenChange(false); onSearch(); }} className="flex h-12 w-full items-center gap-2.5 rounded-full border border-rule bg-card px-5 text-[15px] text-muted">
-                    <Search className="size-4" aria-hidden />Find an office
+                    <Search className="size-4" aria-hidden />Find a zone
                   </button>
                 </motion.div>
               </motion.div>
@@ -206,18 +215,17 @@ export function Shell() {
   }, []);
   return (
     <div className="min-h-dvh bg-paper text-ink">
-      {/* A floating bar: open and airy at the top of the page, then it tightens into a frosted pill as you scroll. */}
       <header className="pointer-events-none sticky top-0 z-40 px-3 pt-2 sm:px-5 sm:pt-3">
         <div className={cn("pointer-events-auto mx-auto flex h-14 items-center gap-2 rounded-full border pl-4 pr-2 transition-[max-width,background-color,border-color,box-shadow] duration-700 ease-[var(--ease-out-expo)] sm:pl-5",
           scrolled ? "glass max-w-4xl border-rule/70 shadow-[var(--shadow-soft)]" : "max-w-7xl border-transparent")}>
-          <NavLink to="/" className="group flex shrink-0 items-center rounded-lg" aria-label="Kal Aana home">
-            <Wordmark cycle className="h-[30px] text-ink transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:-rotate-2 sm:h-8" />
+          <NavLink to="/" className="group flex shrink-0 items-center rounded-lg" aria-label="UDYOG-OS home">
+            <Wordmark cycle className="h-[30px] text-ink transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:-rotate-1 sm:h-8" />
           </NavLink>
           <nav className="mx-auto hidden md:block" aria-label="Main"><NavLinks /></nav>
           <div className="ml-auto flex items-center gap-1.5 md:ml-0">
-            <button onClick={() => setSearching(true)} aria-label="Find an office"
+            <button onClick={() => setSearching(true)} aria-label="Find a zone"
               className="group flex size-10 items-center justify-center gap-2 rounded-full text-sm text-muted transition hover:bg-ink/[0.06] hover:text-ink lg:w-auto lg:border lg:border-rule/80 lg:bg-card/70 lg:pl-3.5 lg:pr-2">
-              <Search className="size-4" aria-hidden /><span className="hidden lg:inline">Find an office</span>
+              <Search className="size-4" aria-hidden /><span className="hidden lg:inline">Find a zone</span>
               <kbd className="hidden rounded-md border border-rule bg-paper px-1.5 py-0.5 font-sans text-[11px] text-muted lg:inline">⌘K</kbd>
             </button>
             <div className="md:hidden"><MobileMenu open={menu} onOpenChange={setMenu} onSearch={() => setSearching(true)} /></div>
@@ -225,16 +233,15 @@ export function Shell() {
         </div>
       </header>
       <Outlet />
-      <OfficeSearch open={searching} onOpenChange={setSearching} />
+      <ZoneSearch open={searching} onOpenChange={setSearching} />
       <ScrollRestoration />
     </div>
   );
 }
 
-export function Footer({ asOf, searches }: { asOf?: string; searches?: number }) {
-  const { data } = useJSON<Overview>("/api/overview");  // cached: every page already fetches it
+export function Footer({ asOf }: { asOf?: string; searches?: number }) {
+  const { data } = useJSON<Overview>("/api/overview");
   asOf ??= data?.totals.as_of;
-  searches ??= data?.totals.searches;
   const link = "underline-offset-4 transition hover:text-ink hover:underline";
   return (
     <footer className="mt-32 border-t border-rule">
@@ -246,19 +253,16 @@ export function Footer({ asOf, searches }: { asOf?: string; searches?: number })
           <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
             <NavLink className={link} to="/">Ask</NavLink>
             <NavLink className={link} to="/map">Map</NavLink>
-            <NavLink className={link} to="/offices">Every office</NavLink>
-            <NavLink className={link} to="/method">Method</NavLink>
+            <NavLink className={link} to="/zones">Zones</NavLink>
+            <NavLink className={link} to="/how-it-works">How it works</NavLink>
             <a className={link} href={apiUrl("/api/docs")}>JSON API</a>
-            <a className={link} href="https://github.com/tahcin/kal-aana">GitHub</a>
           </p>
         </div>
         <p className="max-w-3xl leading-relaxed md:text-right">
-          Data as of {asOf ?? "…"}: the Karnataka Transport Department, Department of Stamps and Registration and Passport Seva
-          (Ministry of External Affairs) directories, the Sakala Service Compendium and the Passport Seva Citizen's Charter, and Google
-          Maps, Maps Reviews, Search, AI Overview, AI Mode and Bing Maps results collected through{" "}
-          <a className="underline underline-offset-2 hover:text-ink" href="https://serpapi.com">SerpApi</a>
-          {searches ? ` (${searches} searches, each traceable by its search ID)` : ""}. Reviews are self-selected; names and unverified mobile numbers are masked.
-          This reports on offices, not individuals. Kal Aana is an independent project and is not affiliated with any government department.
+          {asOf ? `Policy & zone index as of ${asOf}: ` : "Policy & zone intelligence: "}
+          MP Industrial Promotion Policy (MPIPP), Invest MP / MPIDC industrial area schedules, Lok Seva Guarantee timelines,
+          and MPPCB environmental norms. UDYOG-OS is an independent industrial operating system for manufacturers and warehousing
+          operators in Madhya Pradesh.
         </p>
       </div>
     </footer>
