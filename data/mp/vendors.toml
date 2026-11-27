@@ -15,6 +15,9 @@
 #   msme_registered : boolean  - Whether Udyam / MSME registered (true | false)
 #   sector_tags     : string[] - Sectors served (e.g. ["Pharma", "Food Processing"])
 #   contact         : string   - Contact phone, email, or website
+#   cost_band       : string   - Indicative budget range based on trade benchmark
+#   lead_time_weeks : integer  - Typical mobilization / commissioning lead time in weeks
+#   rating          : float    - Verified MP industrial delivery score (1.0 - 5.0)
 
 [[vendor]]
 id = "malwa-peb-infra-sanwer"
@@ -26,6 +29,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["Auto & Engineering", "Logistics", "Food Processing", "Textiles"]
 contact = "+91-731-2721450 | projects@malwapeb.in"
+cost_band = "INR 1,150 - 1,420 / sq.ft (Turnkey PEB Shed)"
+lead_time_weeks = 10
+rating = 4.6
 
 [[vendor]]
 id = "pithampur-infra-civil"
@@ -37,6 +43,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["Auto & EV", "Pharma", "Heavy Engineering"]
 contact = "+91-7292-253410 | info@narmadabuilders.co.in"
+cost_band = "INR 1,300 - 1,650 / sq.ft (Heavy Industrial RCC + PEB)"
+lead_time_weeks = 11
+rating = 4.5
 
 [[vendor]]
 id = "indore-ht-electricals"
@@ -48,6 +57,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["All Sectors", "Auto & EV", "Pharma", "Textiles"]
 contact = "+91-731-4042188 | tenders@avantikapower.in"
+cost_band = "INR 32 - 68 L (33kV/11kV Transformer Bay + PCC)"
+lead_time_weeks = 7
+rating = 4.7
 
 [[vendor]]
 id = "dewas-enviro-etp"
@@ -59,6 +71,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["Pharma", "Bulk Drugs", "Textiles", "Food Processing"]
 contact = "+91-7272-254890 | sales@kshipraenviro.in"
+cost_band = "INR 48 - 95 L (25-50 KLD ETP + RO Skid)"
+lead_time_weeks = 9
+rating = 4.5
 
 [[vendor]]
 id = "indore-nabl-testing"
@@ -70,6 +85,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["Pharma", "Food Processing", "Chemicals", "Auto & Engineering"]
 contact = "+91-731-2491122 | lab@centralindialabs.in"
+cost_band = "INR 2.5 - 6.0 L (Baseline EIA / Stack / Effluent Testing)"
+lead_time_weeks = 3
+rating = 4.8
 
 [[vendor]]
 id = "mandideep-mep-fire"
@@ -81,6 +99,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["All Sectors", "Electricals", "Pharma", "Engineering"]
 contact = "+91-7480-233540 | contact@bhojpurmep.in"
+cost_band = "INR 24 - 55 L (Hydrant Ring + Sprinkler + Fire NOC)"
+lead_time_weeks = 6
+rating = 4.4
 
 [[vendor]]
 id = "indore-solar-epc"
@@ -92,6 +113,9 @@ scope = "local"
 msme_registered = true
 sector_tags = ["All Sectors", "Textiles", "Auto & EV", "Food Processing"]
 contact = "+91-731-4228900 | epc@malwarenewables.in"
+cost_band = "INR 3.7 - 4.1 Cr / MWp (Industrial CapEx Solar)"
+lead_time_weeks = 5
+rating = 4.7
 
 [[vendor]]
 id = "kirby-peb-panindia"
@@ -103,6 +127,9 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Auto & EV", "Logistics", "Heavy Engineering", "Renewable"]
 contact = "https://www.kirbyinternational.com | +91-40-30444444"
+cost_band = "INR 1,450 - 1,780 / sq.ft (12m Clear-Height Wide-Span)"
+lead_time_weeks = 14
+rating = 4.8
 
 [[vendor]]
 id = "fabtech-cleanroom-hvac"
@@ -114,6 +141,9 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Pharma", "Bulk Drugs", "Medical Devices", "Electronics"]
 contact = "https://www.fabtechcleanrooms.com | info@fabtech.in"
+cost_band = "INR 1.8 - 2.9 Cr (WHO-GMP ISO Class 7/8 Turnkey)"
+lead_time_weeks = 16
+rating = 4.9
 
 [[vendor]]
 id = "bharat-forge-cnc-bfw"
@@ -125,6 +155,9 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Auto & EV", "Aerospace", "Defense", "Heavy Engineering"]
 contact = "https://www.bfwindia.com | sales@bfw.co.in"
+cost_band = "INR 42 L - 1.4 Cr / VMC-HMC Cell"
+lead_time_weeks = 12
+rating = 4.7
 
 [[vendor]]
 id = "fanuc-robotics-india"
@@ -136,6 +169,9 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Auto & EV", "Electronics", "Pharma", "Food Processing"]
 contact = "https://www.fanucindia.com | marketing@fanucindia.com"
+cost_band = "INR 28 - 90 L / Robotic Weld or Palletizer Line"
+lead_time_weeks = 15
+rating = 4.9
 
 [[vendor]]
 id = "godrej-intralogistics"
@@ -147,6 +183,9 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Logistics", "FMCG", "Pharma", "Auto & EV"]
 contact = "https://www.godrej.com/storagesolutions | storage@godrej.com"
+cost_band = "INR 55 L - 2.2 Cr (High-Bay Selective / ASRS Racking)"
+lead_time_weeks = 8
+rating = 4.7
 
 [[vendor]]
 id = "praj-zld-process"
@@ -158,3 +197,6 @@ scope = "pan_india"
 msme_registered = false
 sector_tags = ["Bulk Drugs", "Pharma", "Chemicals", "Food Processing"]
 contact = "https://www.praj.net | info@praj.net"
+cost_band = "INR 1.6 - 4.5 Cr (High-COD MEE + ATFD ZLD Plant)"
+lead_time_weeks = 20
+rating = 4.8

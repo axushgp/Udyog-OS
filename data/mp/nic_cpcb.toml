@@ -1,0 +1,228 @@
+# UDYOG-OS — CPCB Pollution Index (PI) & NIC-2008 Sector Mapping
+# File: data/mp/nic_cpcb.toml
+
+[[sector]]
+id = "pharma-api"
+nic_code = "21001"
+nic_label = "Manufacture of Active Pharmaceutical Ingredients (Bulk Drugs)"
+keywords = ["api", "bulk drug", "bulk drugs", "intermediat", "ferment"]
+cpcb_category = "Red"
+pollution_index = 84
+eia_required = true
+zld_mandated = true
+zld_threshold_kld = 0
+cetp_eligible = false
+consent_fee_inr = 150000.0
+controls = [
+  "Dedicated Zero Liquid Discharge (ZLD) MEE + ATFD + RO recovery system",
+  "Solvent recovery condenser & VOC scrubber per CPCB pharma norms",
+  "Online Continuous Effluent Monitoring System (OCEMS) linked to CPCB/MPPCB",
+  "Hazardous waste disposal contract with MP Waste Management Project (Pithampur TSDF)",
+]
+risks = [
+  "Bulk Drug (API) manufacturing attracts EIA Notification 2006 (Category B1/B2 EC) and strict ZLD; non-CETP zones require standalone ETP.",
+]
+
+[[sector]]
+id = "pharma-formulation"
+nic_code = "21002"
+nic_label = "Manufacture of Pharmaceutical Formulations & Packaging"
+keywords = ["pharma", "formulat", "tablet", "capsule", "injectable", "medical device", "blister"]
+cpcb_category = "Orange"
+pollution_index = 54
+eia_required = false
+zld_mandated = true
+zld_threshold_kld = 25
+cetp_eligible = true
+consent_fee_inr = 95000.0
+controls = [
+  "ETP + Tertiary RO/ZLD skid (or CETP outlet for wash/CIP water under 25 KLD)",
+  "Cleanroom HVAC HEPA filtration & dust extractor per Schedule M / WHO-GMP",
+  "Foil/blister & expiry waste agreement with TSDF Pithampur",
+]
+risks = [
+  "Formulation units with solvent/API washing trigger ZLD; packaging-only units can connect to Pithampur/Mandideep CETP.",
+]
+
+[[sector]]
+id = "chemicals-dyes"
+nic_code = "20119"
+nic_label = "Basic Chemicals, Dyes, Pigments & Electroplating"
+keywords = ["chemical", "dye", "pigment", "electroplat", "pesticid", "resin", "acid", "tannery", "distiller", "ethanol"]
+cpcb_category = "Red"
+pollution_index = 88
+eia_required = true
+zld_mandated = true
+zld_threshold_kld = 0
+cetp_eligible = false
+consent_fee_inr = 150000.0
+controls = [
+  "Multi-stage chemical ETP + MEE Zero Liquid Discharge plant",
+  "Acid mist / alkaline wet scrubber & continuous stack emission monitor",
+  "Impervious dyke bunds for bulk chemical tanks & PESO storage license",
+]
+risks = [
+  "CPCB Red Category (PI >= 80): requires prior Environmental Clearance (SEIAA/MoEF) before civil work starts.",
+]
+
+[[sector]]
+id = "foundry-metallurgy"
+nic_code = "24319"
+nic_label = "Ferrous / Non-Ferrous Foundry, Induction Furnace & Heat Treatment"
+keywords = ["foundry", "casting", "smelt", "furnace", "forging", "steel", "rolling mill"]
+cpcb_category = "Red"
+pollution_index = 72
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 50
+cetp_eligible = true
+consent_fee_inr = 125000.0
+controls = [
+  "Bag filter / pulse-jet APCM on induction furnace with >= 30 m chimney stack",
+  "Closed-loop quench cooling water recycling (zero thermal discharge)",
+  "Silica sand reclamation & slag disposal authorization",
+]
+risks = [
+  "Stack PM < 50 mg/Nm3 norm enforced in Pithampur/Indore air-shed; plan induction APCM capex upfront.",
+]
+
+[[sector]]
+id = "auto-ev-components"
+nic_code = "29301"
+nic_label = "Automotive Stamping, CNC Machining, Powertrain & EV Harness"
+keywords = ["auto", "stamping", "cnc", "machin", "ev", "battery", "motor", "axle", "chassis", "engineering"]
+cpcb_category = "Orange"
+pollution_index = 49
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 25
+cetp_eligible = true
+consent_fee_inr = 75000.0
+controls = [
+  "Oil & Grease Trap + Primary Settling Tank prior to CETP / internal STP reuse",
+  "Coolant mist collector & spent cutting-oil manifest with authorized recycler",
+  "Acoustic enclosure for DG sets & press-shop vibration isolation pads",
+]
+risks = [
+  "If unit includes CED/phosphate paint line, rinse water exceeds normal Orange limit and needs CETP pretreatment (COD < 250 mg/L).",
+]
+
+[[sector]]
+id = "textiles-dyeing"
+nic_code = "13131"
+nic_label = "Textile Finishing, Bleaching, Dyeing & Sizing"
+keywords = ["dyeing", "bleach", "processing house"]
+cpcb_category = "Red"
+pollution_index = 78
+eia_required = false
+zld_mandated = true
+zld_threshold_kld = 0
+cetp_eligible = true
+consent_fee_inr = 120000.0
+controls = [
+  "Biological + RO + MEE ZLD plant with salt recovery or dedicated textile CETP membership",
+  "Briquette/biomass boiler bag-filter APCM & ash handling agreement",
+]
+risks = [
+  "High TDS/color effluent requires ZLD; verify water allocation KLD in Dhar/Dewas before land booking.",
+]
+
+[[sector]]
+id = "textiles-garment"
+nic_code = "14101"
+nic_label = "Apparel Stitching, Technical Textiles & Dry Spinning"
+keywords = ["garment", "apparel", "stitch", "weaving", "spinning", "textile", "knitt"]
+cpcb_category = "Green"
+pollution_index = 29
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 100
+cetp_eligible = true
+consent_fee_inr = 25000.0
+controls = [
+  "Modular STP (MBR/MBBR) with 100% treated water reuse in landscaping",
+  "lint/dust extraction filters in cutting & spinning bay",
+]
+risks = [
+  "Dry garmenting is Green/White low-risk; adding washing/dyeing flips the plant to Red.",
+]
+
+[[sector]]
+id = "food-agro"
+nic_code = "10799"
+nic_label = "Food Processing, Dairy, Cold-Chain & Agro Value Addition"
+keywords = ["food", "dairy", "agro", "spice", "beverage", "snack", "bakery", "oil mill", "flour", "rice", "dal"]
+cpcb_category = "Orange"
+pollution_index = 46
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 50
+cetp_eligible = true
+consent_fee_inr = 65000.0
+controls = [
+  "Anaerobic + UASB / MBBR ETP for high-BOD food wash effluent (BOD < 30 mg/L for reuse)",
+  "FSSAI Central License hygiene zoning + ammonia leak detectors for cold storage",
+]
+risks = [
+  "High BOD effluent from dairy/wash lines requires biological ETP; eligible for Mandi Tax exemption in MP.",
+]
+
+[[sector]]
+id = "packaging-corrugated"
+nic_code = "17021"
+nic_label = "Corrugated Boxes, Mono-Cartons & Paper/Polymer Packaging"
+keywords = ["corrugated", "carton", "box", "packaging", "polymer", "plastic", "mould", "extrusion"]
+cpcb_category = "Green"
+pollution_index = 34
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 100
+cetp_eligible = true
+consent_fee_inr = 25000.0
+controls = [
+  "Starch-glue wash settling pit + closed-loop boiler condensate return",
+  "EPR plastic packaging registration on CPCB portal (if polymer film/moulding used)",
+]
+risks = [
+  "Switching to solvent-based flexo printing without VOC recovery increases consent scrutiny.",
+]
+
+[[sector]]
+id = "solar-electronics"
+nic_code = "26109"
+nic_label = "Solar PV Module Assembly, Electronics EMS & Renewable Equipment"
+keywords = ["solar", "pv", "module", "electronics", "pcb", "ems", "semiconductor", "renewable", "wind"]
+cpcb_category = "Green"
+pollution_index = 26
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 100
+cetp_eligible = true
+consent_fee_inr = 25000.0
+controls = [
+  "ESD-safe clean floor + solder-fume carbon extractor",
+  "E-Waste (Management) Rules 2022 recycler tie-up for reject PCBs",
+]
+risks = [
+  "Dry SMT/module assembly is fast-track Green/White; wet wafer/PCB etching moves unit to Red.",
+]
+
+[[sector]]
+id = "warehouse-logistics"
+nic_code = "52109"
+nic_label = "Grade-A 3PL Dry Warehousing, Distribution & Fulfillment Hub"
+keywords = ["warehous", "3pl", "logistics", "dry storage", "fulfill", "godown", "depot", "it", "software"]
+cpcb_category = "White"
+pollution_index = 14
+eia_required = false
+zld_mandated = false
+zld_threshold_kld = 200
+cetp_eligible = true
+consent_fee_inr = 0.0
+controls = [
+  "Online non-polluting White-category intimation on MPPCB XGN portal (exempt from CTE/CTO)",
+  "Rainwater harvesting pits, solar cool-roof & Fire NOC hydrant ring",
+]
+risks = [
+  "Cold storage using ammonia > threshold requires PESO/Factories Act hazardous storage annexure.",
+]

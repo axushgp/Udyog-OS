@@ -223,3 +223,46 @@ special_features = [
   "Centralised steam, ZLD/CETP, solvent recovery, and hazardous waste facilities planned",
   "28 km from Itarsi — one of India's largest central railway freight junctions"
 ]
+
+
+[adjacent_villages]
+pithampur-sector-1-2-3 = [
+  { name = "Sagore", distance_km = 2.6, sensitivity = "Low - industrial workforce hub" },
+  { name = "Kheda", distance_km = 3.8, sensitivity = "Low - agricultural buffer" },
+  { name = "Tihi", distance_km = 4.9, sensitivity = "Low - rail siding freight belt" },
+]
+pithampur-sector-7 = [
+  { name = "Bardari", distance_km = 2.1, sensitivity = "Low - expanding logistics & ITI belt" },
+  { name = "Kali Billod", distance_km = 3.9, sensitivity = "Low - peri-industrial cluster" },
+  { name = "Bagdun", distance_km = 3.4, sensitivity = "Low - arterial feeder road" },
+]
+pithampur-pharma-sez = [
+  { name = "Akolia", distance_km = 1.9, sensitivity = "Low - customs SEZ buffer zone" },
+  { name = "Rolai", distance_km = 3.2, sensitivity = "Low - technical workforce catchment" },
+  { name = "Sagore Kuti", distance_km = 4.4, sensitivity = "Low - NH-47 approach corridor" },
+]
+dewas-industrial-area = [
+  { name = "Siroliya", distance_km = 2.4, sensitivity = "Low - AB Road ancillary belt" },
+  { name = "Nagda (Dewas)", distance_km = 3.6, sensitivity = "Low - agricultural & housing perimeter" },
+  { name = "Sunwani Gopal", distance_km = 4.8, sensitivity = "Low - solar/green corridor buffer" },
+]
+sanwer-road-indore = [
+  { name = "Mangliya", distance_km = 3.1, sensitivity = "Low - dry port & bypass hub" },
+  { name = "Palia Haider", distance_km = 4.2, sensitivity = "Low - urban logistics catchment" },
+  { name = "Bhawrasla", distance_km = 2.5, sensitivity = "Medium - dense urban edge; schedule heavy trucks post-21:00" },
+]
+natrax-smart-industrial-park = [
+  { name = "Khedi", distance_km = 2.8, sensitivity = "Low - automotive test-track buffer" },
+  { name = "Jaitpura", distance_km = 3.9, sensitivity = "Low - greenfield EV ancillary pool" },
+  { name = "Dehrisaray", distance_km = 5.1, sensitivity = "Low - NH-47 feeder corridor" },
+]
+mandideep-industrial-area = [
+  { name = "Satlapur", distance_km = 1.8, sensitivity = "Low - core Mandideep industrial town" },
+  { name = "Pipaliya Gajju", distance_km = 3.4, sensitivity = "Medium - shared Betwa drainage check" },
+  { name = "Dahod", distance_km = 4.9, sensitivity = "Low - NH-46 engineering perimeter" },
+]
+mohasa-babai-bulk-drug = [
+  { name = "Mohasa", distance_km = 1.5, sensitivity = "Medium - greenfield Gram Panchayat consultation recommended" },
+  { name = "Makhan Nagar (Babai)", distance_km = 3.2, sensitivity = "Low - regional Narmada basin talent center" },
+  { name = "Ari", distance_km = 4.6, sensitivity = "Low - Tawa canal agricultural buffer" },
+]

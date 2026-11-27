@@ -16,6 +16,7 @@ from typing import Any
 from .agents.dignitary_agent import analyze_dignitaries
 from .agents.dpr_agent import compile_dpr_report
 from .data_loader import get_mp_data
+from .osrm import compute_corridor_route
 
 _ZONE_TYPE_LABELS: dict[str, str] = {
     "sez": "Special Economic Zone (SEZ)",
@@ -727,47 +728,62 @@ def run_pollution_check(
     process_description: str,
     effluent_type: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Classify CPCB/MPPCB pollution category and effluent compliance requirements."""
+    """Classify CPCB/MPPCB pollution category via NIC-2008 & Pollution Index table."""
     blob = f"{sector} {process_description} {effluent_type}".lower()
+    data = get_mp_data()
 
-    if any(k in blob for k in ("pharma", "api", "chemical", "dye", "electroplat", "tannery", "distiller", "pulp", "smelt")):
-        category = "Red"
-        eia_required = any(k in blob for k in ("api", "bulk drug", "chemical", "distiller", "synthe"))
-        zld = True
-        cetp_eligible = False
-        fees = 150000.0
+    best_entry: dict[str, Any] | None = None
+    best_score = 0
+    for entry in data.nic_cpcb:
+        score = 0
+        for kw in entry.get("keywords") or []:
+            kw_l = str(kw).lower()
+            if kw_l and kw_l in blob:
+                score += 2 if kw_l in (sector or "").lower() else 1
+        # Escalate pharma-api over formulation when liquid chemical / bulk drug / synthesis is present
+        if entry.get("id") == "pharma-api" and any(t in blob for t in ("api", "bulk drug", "liquid chemical", "synthe")):
+            score += 3
+        if score > best_score:
+            best_score = score
+            best_entry = entry
+
+    if best_entry is not None:
+        category = str(best_entry.get("cpcb_category") or "Orange")
+        eia_required = bool(best_entry.get("eia_required", False))
+        zld = bool(best_entry.get("zld_mandated", False))
+        cetp_eligible = bool(best_entry.get("cetp_eligible", True))
+        fees = float(best_entry.get("consent_fee_inr") or 75000.0)
+        controls = [str(c) for c in (best_entry.get("controls") or [])]
+        risks = [str(r) for r in (best_entry.get("risks") or [])]
+        nic_code = str(best_entry.get("nic_code") or "29301")
+        nic_label = str(best_entry.get("nic_label") or sector)
+        pi_score = int(best_entry.get("pollution_index") or 50)
+        zld_threshold = int(best_entry.get("zld_threshold_kld") or 25)
+    elif any(k in blob for k in ("pharma", "api", "chemical", "dye", "electroplat", "tannery", "distiller", "pulp", "smelt")):
+        category, eia_required, zld, cetp_eligible, fees = "Red", True, True, False, 150000.0
+        nic_code, nic_label, pi_score, zld_threshold = "21001", sector, 80, 0
         controls = [
             "Dedicated Zero Liquid Discharge (ZLD) MEE + RO plant",
             "Online Continuous Effluent Monitoring System (OCEMS) linked to CPCB/MPPCB",
             "Hazardous waste authorization via MP Waste Management Project (Pithampur TSDF)",
         ]
         risks = ["Red category units require strict ZLD; groundwater discharge is prohibited."]
-    elif any(k in blob for k in ("solar", "assembly", "packag", "garment", "warehous", "dry", "it", "electronics")):
-        category = "Green" if "warehous" not in blob and "it" not in blob else "White"
-        eia_required = False
-        zld = False
-        cetp_eligible = True
-        fees = 25000.0 if category == "Green" else 0.0
-        controls = [
-            "Septic tank / modular STP for domestic sewage",
-            "Acoustic enclosure for backup DG sets per CPCB norms",
-        ]
-        risks = ["White category units only require online intimation to MPPCB; Green requires simplified CTE/CTO."]
+    elif any(k in blob for k in ("warehous", "dry", "it", "logistics")):
+        category, eia_required, zld, cetp_eligible, fees = "White", False, False, True, 0.0
+        nic_code, nic_label, pi_score, zld_threshold = "52109", sector, 14, 200
+        controls = ["Online XGN portal intimation (CTE/CTO exempt)", "Rainwater harvesting & DG acoustic compliance"]
+        risks = ["White category units only require online intimation to MPPCB."]
     else:
-        category = "Orange"
-        eia_required = False
-        zld = False
-        cetp_eligible = True
-        fees = 75000.0
+        category, eia_required, zld, cetp_eligible, fees = "Orange", False, False, True, 75000.0
+        nic_code, nic_label, pi_score, zld_threshold = "29301", sector, 49, 25
         controls = [
             "Oil & Grease Trap + Primary Settling Tank prior to CETP discharge",
             "Online Continuous Effluent Monitoring System (OCEMS) if discharge > 25 KLD",
-            "Acoustic enclosure for DG sets (> 125 kVA) per CPCB norms",
             "Hazardous waste authorization for spent coolant/cutting oil via Pithampur TSDF",
         ]
-        risks = ["Ensure coolant emulsions are pre-treated before CETP inlet to meet COD < 250 mg/L norm."]
+        risks = ["Ensure effluent meets CETP inlet norms (COD < 250 mg/L)."]
 
-    zones = get_mp_data().zones
+    zones = data.zones
     cetp_zone = next((z for z in zones if z.get("cetp")), None)
     cetp_name = f"{cetp_zone['name']} CETP" if cetp_zone else "Pithampur CETP (10 MLD) - Sector III"
 
@@ -778,6 +794,10 @@ def run_pollution_check(
             "process_description": process_description,
             "effluent_type": effluent_type,
         },
+        "nic_code": nic_code,
+        "nic_label": nic_label,
+        "pollution_index_score": pi_score,
+        "zld_threshold_kld": zld_threshold,
         "cpcb_category": category,
         "eia_notification_required": eia_required,
         "zld_mandated": zld,
@@ -788,6 +808,8 @@ def run_pollution_check(
         "compliance_risks": risks,
     }
     summary = {
+        "nic_code": nic_code,
+        "pollution_index_score": pi_score,
         "cpcb_category": category,
         "eia_notification_required": eia_required,
         "zld_mandated": zld,
@@ -982,10 +1004,10 @@ def recommend_vendors(
             "name": str(v.get("name") or ""),
             "category": str(v.get("trade") or "Industrial EPC"),
             "location": f"{v.get('location', '')}, {v.get('district', district)}".strip(", "),
-            "indicative_cost_range": "Quote on BOQ (MPIDC benchmark rates)",
-            "lead_time_weeks": 12,
+            "indicative_cost_range": str(v.get("cost_band") or "BOQ benchmark rates (MPIDC schedule)"),
+            "lead_time_weeks": int(v.get("lead_time_weeks") or 8),
             "mp_track_record": f"{'Udyam MSME' if v.get('msme_registered') else 'EPC'} | Scope: {v.get('scope', 'local')} | Contact: {v.get('contact', 'N/A')}",
-            "rating": 4.6,
+            "rating": float(v.get("rating") or 4.5),
         }
         for v in ranked
     ]
@@ -1089,12 +1111,14 @@ def run_supply_chain_gravity(
     customer_region: str,
     product_type: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Model inbound/outbound freight gravity and multimodal connectivity for a zone."""
+    """Model inbound/outbound freight gravity and multimodal connectivity using road routing."""
     data = get_mp_data()
     if not data.logistics:
         return _mock_run_supply_chain_gravity(zone_id, raw_material_origin, customer_region, product_type)
 
     zone = next((z for z in data.zones if str(z.get("id") or "").lower() == zone_id.lower()), None)
+    if zone is None:
+        zone = next((z for z in data.zones if zone_id.lower() in str(z.get("name") or "").lower()), None)
     z_lat = float(zone.get("lat") or 22.61) if zone else 22.61
     z_lng = float(zone.get("lng") or 75.68) if zone else 75.68
 
@@ -1115,7 +1139,12 @@ def run_supply_chain_gravity(
         for d, n in nodes_with_dist[:3]
     ]
     nearest_km = nodes_with_dist[0][0] if nodes_with_dist else 12.0
-    gravity = round(max(65.0, min(95.0, 92.0 - nearest_km * 0.25)), 1)
+
+    inbound_route = compute_corridor_route(z_lat, z_lng, raw_material_origin, direction="inbound")
+    outbound_route = compute_corridor_route(z_lat, z_lng, customer_region, direction="outbound")
+
+    avg_haul = (inbound_route["distance_km"] + outbound_route["distance_km"]) / 2.0
+    gravity = round(max(62.0, min(96.0, 94.0 - nearest_km * 0.22 - avg_haul * 0.008)), 1)
 
     card = {
         "kind": "supply_chain_gravity",
@@ -1126,26 +1155,29 @@ def run_supply_chain_gravity(
             "product_type": product_type,
         },
         "gravity_score": gravity,
+        "route_source": inbound_route["route_source"],
         "inbound_corridor": {
-            "origin": raw_material_origin,
-            "distance_km": 580.0,
-            "transit_hours": 14.5,
-            "cost_per_ton_inr": 2150.0,
+            "origin": f"{raw_material_origin} ({inbound_route['resolved_hub']})",
+            "distance_km": inbound_route["distance_km"],
+            "transit_hours": inbound_route["transit_hours"],
+            "cost_per_ton_inr": inbound_route["cost_per_ton_inr"],
             "mode": str(zone.get("nh_access") or "National Highway Corridor") if zone else "Road (NH-52 / NH-47)",
         },
         "outbound_corridor": {
-            "destination": customer_region,
-            "distance_km": 610.0,
-            "transit_hours": 15.0,
-            "cost_per_ton_inr": 2300.0,
+            "destination": f"{customer_region} ({outbound_route['resolved_hub']})",
+            "distance_km": outbound_route["distance_km"],
+            "transit_hours": outbound_route["transit_hours"],
+            "cost_per_ton_inr": outbound_route["cost_per_ton_inr"],
             "mode": f"Road + {multimodal[0]['node']}" if multimodal else "Road + ICD Rail",
         },
         "multimodal_nodes": multimodal,
-        "logistics_advantage_pct": round(max(6.0, 18.0 - nearest_km * 0.15), 1),
+        "logistics_advantage_pct": round(max(6.0, 19.5 - nearest_km * 0.14 - avg_haul * 0.003), 1),
     }
     summary = {
         "zone_id": zone_id,
         "gravity_score": gravity,
+        "inbound_km": inbound_route["distance_km"],
+        "outbound_km": outbound_route["distance_km"],
         "logistics_advantage_pct": card["logistics_advantage_pct"],
     }
     return card, summary
@@ -1160,11 +1192,18 @@ def run_panchayat_friction_check(
     zone_id: str,
     plant_type: str,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Assess local Gram Panchayat NOC requirements and community friction risks."""
+    """Assess local Gram Panchayat NOC requirements and zone-specific village risks."""
+    data = get_mp_data()
     zone = next(
-        (z for z in get_mp_data().zones if str(z.get("id") or "").lower() == zone_id.lower()),
+        (z for z in data.zones if str(z.get("id") or "").lower() == zone_id.lower()),
         None,
     )
+    if zone is None:
+        zone = next(
+            (z for z in data.zones if zone_id.lower() in str(z.get("name") or "").lower()),
+            None,
+        )
+    resolved_id = str(zone.get("id") or zone_id).lower() if zone else zone_id.lower()
     ztype = str(zone.get("zone_type") or "midc").lower() if zone else "midc"
     notified = ztype in {"sez", "midc"}
 
@@ -1177,16 +1216,26 @@ def run_panchayat_friction_check(
         noc_required = True
         reason = "Greenfield / non-notified parcel requires Gram Panchayat NOC and Collectorate land-use verification."
 
+    villages = data.adjacent_villages.get(resolved_id)
+    if not villages:
+        villages = [
+            {"name": f"{zone.get('district', 'Local') if zone else 'Regional'} Industrial Perimeter", "distance_km": 2.4, "sensitivity": "Low - district industrial corridor buffer"},
+        ]
+
     card = {
         "kind": "panchayat_protocol",
-        "zone_id": zone_id,
+        "zone_id": resolved_id,
         "plant_type": plant_type,
         "friction_risk_level": risk,
         "panchayat_noc_required": noc_required,
         "reason": reason,
         "adjacent_villages": [
-            {"name": "Sagore", "distance_km": 2.6, "sensitivity": "Low - industrial workforce hub"},
-            {"name": "Kheda", "distance_km": 3.8, "sensitivity": "Low - agricultural buffer"},
+            {
+                "name": str(v.get("name") or ""),
+                "distance_km": float(v.get("distance_km") or 2.5),
+                "sensitivity": str(v.get("sensitivity") or "Low"),
+            }
+            for v in villages
         ],
         "community_mitigation_steps": [
             "Prioritize local youth from adjacent villages for semi-skilled roles.",
@@ -1194,7 +1243,7 @@ def run_panchayat_friction_check(
         ],
     }
     summary = {
-        "zone_id": zone_id,
+        "zone_id": resolved_id,
         "friction_risk_level": risk,
         "panchayat_noc_required": noc_required,
     }

@@ -28,6 +28,8 @@ class MPDataCache:
     dignitaries: list[dict[str, Any]] = field(default_factory=list)
     logistics: list[dict[str, Any]] = field(default_factory=list)
     vendors: list[dict[str, Any]] = field(default_factory=list)
+    nic_cpcb: list[dict[str, Any]] = field(default_factory=list)
+    adjacent_villages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     loaded: bool = False
 
 
@@ -68,6 +70,13 @@ def warm_cache(force: bool = False) -> MPDataCache:
         dignitaries_raw = _load_toml(MP_DATA_DIR / "dignitaries.toml")
         logistics_raw = _load_toml(MP_DATA_DIR / "logistics.toml")
         vendors_raw = _load_toml(MP_DATA_DIR / "vendors.toml")
+        nic_cpcb_raw = _load_toml(MP_DATA_DIR / "nic_cpcb.toml")
+        adj_raw = zones_raw.get("adjacent_villages")
+        adj_map = (
+            {str(k).lower(): _as_list(v) for k, v in adj_raw.items() if isinstance(v, list)}
+            if isinstance(adj_raw, dict)
+            else {}
+        )
 
         _CACHE = MPDataCache(
             zones=_as_list(zones_raw.get("zone")),
@@ -78,6 +87,8 @@ def warm_cache(force: bool = False) -> MPDataCache:
             dignitaries=_as_list(dignitaries_raw.get("dignitary")),
             logistics=_as_list(logistics_raw.get("node")),
             vendors=_as_list(vendors_raw.get("vendor")),
+            nic_cpcb=_as_list(nic_cpcb_raw.get("sector")),
+            adjacent_villages=adj_map,
             loaded=True,
         )
         log.info(
