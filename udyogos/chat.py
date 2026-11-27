@@ -1,4 +1,4 @@
-"""UDYOG-OS streaming chat engine: OpenAI-compatible tool-calling agent over all 13 MP tools."""
+"""UDYOG-OS streaming chat engine: OpenAI-compatible tool-calling agent over all 14 MP tools."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from . import llm, mp_tools
 log = logging.getLogger("udyogos.chat")
 
 MAX_TURNS: Final = 12
-MAX_STEPS: Final = 6
+MAX_STEPS: Final = 10
 MAX_USER_CHARS: Final = 2500
 MAX_ASSISTANT_CHARS: Final = 700
 
@@ -35,6 +35,7 @@ TOOL_STATUS: Final[dict[str, str]] = {
     "run_panchayat_friction_check": "Checking Gram Panchayat NOC & community norms",
     "run_warehouse_yield_model": "Modeling Grade-A warehousing yield & IRR",
     "get_2036_readiness_score": "Scoring 2036 decarbonization & climate readiness",
+    "run_site_arbitrage_debate": "Debating 3-district site arbitrage (subsidy vs land vs freight)",
 }
 
 
@@ -202,6 +203,21 @@ TOOL_DEFINITIONS: Final[list[dict[str, Any]]] = [
         },
         ["sector", "construction_specs", "energy_plan"],
     ),
+    _fn_schema(
+        "run_site_arbitrage_debate",
+        "Debate top 3 diverse MP districts across 5-year subsidies, land cost, OSRM freight, and ZLD compliance.",
+        {
+            "sector": {"type": "string", "description": "Industry sector."},
+            "acres": {"type": "number", "description": "Required land in acres."},
+            "capex_cr": {"type": "number", "description": "Capital expenditure in INR Cr."},
+            "workers": {"type": "integer", "description": "Projected direct employment."},
+            "preferred_district": {"type": "string", "description": "Preferred MP district if any."},
+            "raw_material_origin": {"type": "string", "description": "Primary inbound material origin hub."},
+            "customer_region": {"type": "string", "description": "Primary outbound demand market."},
+            "plant_type": {"type": "string", "description": "Plant archetype."},
+        },
+        ["sector", "acres", "capex_cr", "workers"],
+    ),
 ]
 
 
@@ -212,7 +228,7 @@ Guide manufacturers, warehouses, and investors across MP (Pithampur, Dewas, Sanw
 <rules>
 1. Always ground facts by calling tools—never invent land rates, subsidies, SLAs, or contacts.
 2. Each tool renders a rich UI card automatically. Keep text commentary crisp (3–5 short bullets, <=160 words) connecting the cards without repeating table cells.
-3. For factories: call `assess_site`, `run_pollution_check`, `get_clearance_pipeline`, `calculate_subsidies` (plus `run_cluster_synergy_check`, `get_nodal_officers`, `recommend_vendors`, `run_panchayat_friction_check`, `get_2036_readiness_score` when relevant).
+3. For factories: call `assess_site`, `run_site_arbitrage_debate`, `run_pollution_check`, `get_clearance_pipeline`, `calculate_subsidies` (plus `run_cluster_synergy_check`, `get_nodal_officers`, `recommend_vendors`, `run_panchayat_friction_check`, `get_2036_readiness_score` when relevant).
 4. For warehouses/3PL: call `assess_site`, `run_warehouse_yield_model`, `run_supply_chain_gravity`, `get_clearance_pipeline`, `recommend_vendors`.
 5. For inauguration / Bhoomi Pujan / VIPs / ministers: call `run_dignitary_intelligence`.
 6. For DPR / bank report: call `compile_dpr` with accumulated parameters.
@@ -395,6 +411,7 @@ def _rules_fallback(turns: list[dict[str, str]], note: str = "") -> Iterator[Eve
     else:
         _add("assess_site", {"location": location, "sector": sector, "plant_type": f"{sector} Facility", "land_area_acres": acres})
         _add("calculate_subsidies", {"district": district, "sector": sector, "capex_cr": capex_cr, "employment_count": emp_count, "investment_tier": tier})
+        _add("run_site_arbitrage_debate", {"sector": sector, "acres": acres, "capex_cr": capex_cr, "workers": emp_count, "preferred_district": district, "plant_type": f"{sector} Facility"})
         _add("get_clearance_pipeline", {"sector": sector, "zone_type": "SEZ" if "sez" in zone_id else "MPIDC Notified Industrial Area", "investment_tier": tier})
 
     if any(k in text for k in ("pollut", "cetp", "zld", "effluent", "mppcb")) or sector == "Pharmaceuticals":

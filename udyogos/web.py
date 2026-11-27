@@ -1,4 +1,4 @@
-"""UDYOG-OS FastAPI web server: MP industrial intelligence API, SSE chat, DPR delivery, and SPA."""
+"""UDYOG-OS FastAPI web server: Industrial OS workspaces, multi-agent APIs, SSE chat, and SPA."""
 
 from __future__ import annotations
 
@@ -7,17 +7,18 @@ import logging
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Final
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import __version__, chat, llm, mp_tools
-from .agents import dpr_agent
+from . import __version__, chat, db, llm, mp_tools, voice
+from .agents import arbitrage_agent, dpr_agent, ops_agent, packet_agent, procurement_agent
 from .data_loader import get_mp_data, warm_cache
 from .live import is_tavily_configured
 from .paths import resolve_static_app_dir
@@ -90,13 +91,14 @@ _FALLBACK_ZONES: Final[list[dict[str, Any]]] = [
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     warm_cache()
+    db.init_db()
     yield
 
 
 app = FastAPI(
     title="UDYOG-OS API",
     version=__version__,
-    description="Madhya Pradesh Industrial Site, Subsidy, Clearance, and DPR Intelligence API.",
+    description="Madhya Pradesh Industrial OS, Site Arbitrage, Procurement, Regulatory & DPR Intelligence API.",
     docs_url="/api/docs",
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
@@ -106,8 +108,8 @@ if origins := [o.strip() for o in os.getenv("UDYOGOS_CORS", "*").split(",") if o
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
-        allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Authorization", "X-Audio-Mime", "X-Voice-Mode"],
     )
 
 
@@ -128,6 +130,184 @@ class DPRRequest(BaseModel):
     total_incentive_cr: float = 13.8
     ebitda_margin_pct: float = 20.0
     notes: str = ""
+
+
+class WorkspaceCreate(BaseModel):
+    name: str = ""
+    sector: str = Field(default="Auto Components", min_length=1, max_length=120)
+    district: str = Field(default="Dhar", min_length=1, max_length=80)
+    zone_id: str = Field(default="pithampur-sector-1-2-3", min_length=1, max_length=120)
+    acres: float = Field(default=3.0, gt=0.0, le=5000.0)
+    capex_cr: float = Field(default=10.0, gt=0.0, le=50000.0)
+    workers: int = Field(default=60, ge=1, le=100000)
+    raw_material_origin: str = "Mumbai"
+    customer_region: str = "Delhi NCR"
+    plant_type: str = "Manufacturing Unit"
+    nic_code: str = ""
+    cpcb_category: str = ""
+    run_analysis: bool = True
+
+
+class ArbitrageRequest(BaseModel):
+    sector: str = Field(min_length=1, max_length=120)
+    acres: float = Field(default=5.0, gt=0.0, le=5000.0)
+    capex_cr: float = Field(default=20.0, gt=0.0, le=50000.0)
+    workers: int = Field(default=120, ge=1, le=100000)
+    preferred_district: str = ""
+    raw_material_origin: str = "Mumbai"
+    customer_region: str = "Delhi NCR"
+    plant_type: str = "Manufacturing Unit"
+
+
+class ProcurementSearchRequest(BaseModel):
+    category: str = Field(min_length=1, max_length=120)
+    sector: str = "Manufacturing"
+    district: str = "Dhar"
+    location_hint: str = ""
+
+
+class RFQCreateRequest(BaseModel):
+    vendor_name: str = Field(min_length=1, max_length=200)
+    category: str = "Industrial EPC"
+    source: str = "mp_catalog"
+    location: str = "Madhya Pradesh"
+    contact: str = ""
+    source_url: str = ""
+    cost_band: str = "BOQ Request"
+    lead_time_weeks: int = Field(default=8, ge=1, le=200)
+    boq_summary: str = ""
+    status: str = "Draft"
+
+
+class RFQPatchRequest(BaseModel):
+    status: str | None = None
+    quoted_price_inr: float | None = None
+    quoted_gst_pct: float | None = None
+    quoted_lead_weeks: int | None = None
+    warranty_months: int | None = None
+    quote_raw: str | None = None
+    boq_summary: str | None = None
+
+
+class ParseQuoteRequest(BaseModel):
+    quote_text: str = Field(min_length=1, max_length=4000)
+    vendor_name: str = ""
+    benchmark_inr: float | None = Field(default=None, gt=0.0)
+    rfq_id: str | None = None
+
+
+class CompliancePatchRequest(BaseModel):
+    done: bool
+    notes: str | None = None
+
+
+class ShopFloorRequest(BaseModel):
+    transcript: str = Field(min_length=1, max_length=2000)
+    line_name: str | None = None
+    severity: str | None = None
+
+
+class TReDSSimulateRequest(BaseModel):
+    capex_cr: float | None = Field(default=None, gt=0.0)
+    annual_revenue_cr: float | None = Field(default=None, gt=0.0)
+    receivable_days: int = Field(default=60, ge=1, le=365)
+    msme_share_pct: float = Field(default=70.0, ge=0.0, le=100.0)
+    cc_rate_pct: float = Field(default=11.5, ge=0.0, le=40.0)
+    treds_rate_pct: float = Field(default=8.2, ge=0.0, le=40.0)
+
+
+def _require_workspace(ws_id: str) -> dict[str, Any]:
+    ws = db.get_workspace(ws_id)
+    if ws is None:
+        raise HTTPException(status_code=404, detail=f"Workspace {ws_id!r} not found.")
+    return ws
+
+
+def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
+    """Execute full MP industrial intelligence + arbitrage + DPR pipeline for a workspace."""
+    warm_cache()
+    zones = get_mp_data().zones
+    ws_zone_id = str(ws.get("zone_id") or "")
+    matched_zone = next((z for z in zones if str(z.get("id") or "").lower() == ws_zone_id.lower()), None)
+
+    district = str(ws.get("district") or (matched_zone.get("district") if matched_zone else "Dhar"))
+    sector = str(ws.get("sector") or "Auto Components")
+    plant_type = str(ws.get("plant_type") or "Manufacturing Unit")
+    acres = max(float(ws.get("acres") or 3.0), 0.1)
+    capex_cr = max(float(ws.get("capex_cr") or 10.0), 0.5)
+    workers = max(int(ws.get("workers") or 60), 1)
+    origin = str(ws.get("raw_material_origin") or "Mumbai")
+    destination = str(ws.get("customer_region") or "Delhi NCR")
+    tier = "Mega" if capex_cr >= 100.0 else ("Large" if capex_cr >= 50.0 else "MSME")
+
+    site_loc = str(matched_zone.get("name")) if matched_zone else district
+    site_card, site_sum = mp_tools.assess_site(site_loc, sector, plant_type, acres)
+    effective_zone_id = ws_zone_id if matched_zone else str(site_sum.get("zone_id") or "pithampur-sector-1-2-3")
+    effective_zone_name = str(matched_zone.get("name")) if matched_zone else str(site_sum.get("zone_name") or effective_zone_id)
+    zone_type = "SEZ" if (matched_zone and str(matched_zone.get("zone_type")).lower() == "sez") else "MPIDC Notified Industrial Area"
+
+    poll_card, poll_sum = mp_tools.run_pollution_check(sector, plant_type, "Industrial process effluent")
+    sub_card, sub_sum = mp_tools.calculate_subsidies(district, sector, capex_cr, workers, tier)
+    clr_card, clr_sum = mp_tools.get_clearance_pipeline(sector, zone_type, tier)
+    off_card, off_sum = mp_tools.get_nodal_officers(district, ["Land", "CTE", "Power", "Subsidies"])
+    grav_card, grav_sum = mp_tools.run_supply_chain_gravity(effective_zone_id, origin, destination, sector)
+    panch_card, panch_sum = mp_tools.run_panchayat_friction_check(effective_zone_id, plant_type)
+    arb_card, arb_sum = arbitrage_agent.evaluate_site_arbitrage(
+        sector=sector,
+        acres=acres,
+        capex_cr=capex_cr,
+        workers=workers,
+        preferred_district=district,
+        raw_material_origin=origin,
+        customer_region=destination,
+        plant_type=plant_type,
+    )
+    dpr_card, dpr_sum = dpr_agent.compile_dpr_report(
+        {
+            "session_id": ws["id"],
+            "project_name": ws["name"],
+            "location": f"{effective_zone_name}, {district}, MP",
+            "sector": sector,
+            "capex_cr": capex_cr,
+            "total_incentive_cr": sub_sum.get("total_incentive_cr", 0.0),
+        }
+    )
+
+    snapshot = {
+        "analyzed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "site": site_card,
+        "pollution": poll_card,
+        "subsidies": sub_card,
+        "clearances": clr_card,
+        "officers": off_card,
+        "supply_chain": grav_card,
+        "panchayat": panch_card,
+        "arbitrage": arb_card,
+        "dpr": dpr_card,
+        "summaries": {
+            "site": site_sum,
+            "pollution": poll_sum,
+            "subsidies": sub_sum,
+            "clearances": clr_sum,
+            "officers": off_sum,
+            "supply_chain": grav_sum,
+            "panchayat": panch_sum,
+            "arbitrage": arb_sum,
+            "dpr": dpr_sum,
+        },
+    }
+    updated = db.update_workspace_snapshot(
+        ws["id"],
+        snapshot,
+        updates={
+            "zone_id": effective_zone_id,
+            "district": district,
+            "nic_code": str(poll_sum.get("nic_code") or ws.get("nic_code") or "29301"),
+            "cpcb_category": str(poll_sum.get("cpcb_category") or ws.get("cpcb_category") or "Orange"),
+            "status": "Active · Analyzed",
+        },
+    )
+    return updated or ws
 
 
 @app.get("/api/health")
@@ -198,6 +378,254 @@ def list_zones(
         "source": source,
         "zones": filtered,
     }
+
+
+@app.get("/api/workspaces")
+def list_workspaces_endpoint() -> dict[str, Any]:
+    items = db.list_workspaces()
+    return {"count": len(items), "workspaces": items}
+
+
+@app.post("/api/workspaces")
+def create_workspace_endpoint(payload: WorkspaceCreate) -> dict[str, Any]:
+    data = payload.model_dump()
+    run_analysis = bool(data.pop("run_analysis", True))
+    if not data["nic_code"] or not data["cpcb_category"]:
+        _, poll_sum = mp_tools.run_pollution_check(
+            data["sector"],
+            data["plant_type"],
+            "Industrial process effluent",
+        )
+        data["nic_code"] = data["nic_code"] or str(poll_sum.get("nic_code") or "29301")
+        data["cpcb_category"] = data["cpcb_category"] or str(poll_sum.get("cpcb_category") or "Orange")
+    if not data["name"].strip():
+        data["name"] = f"{data['sector']} Unit ({data['district']})"
+
+    ws = db.create_workspace(data)
+    if run_analysis and ws:
+        ws = _run_workspace_analysis(ws)
+    return {"workspace": ws}
+
+
+@app.get("/api/workspaces/{ws_id}")
+def get_workspace_endpoint(ws_id: str) -> dict[str, Any]:
+    return {"workspace": _require_workspace(ws_id)}
+
+
+@app.delete("/api/workspaces/{ws_id}")
+def delete_workspace_endpoint(ws_id: str) -> dict[str, Any]:
+    _require_workspace(ws_id)
+    with db.get_conn() as conn:
+        conn.execute("DELETE FROM workspaces WHERE id = ?", (ws_id,))
+    return {"deleted": True, "id": ws_id}
+
+
+@app.post("/api/workspaces/{ws_id}/run")
+def run_workspace_endpoint(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    return {"workspace": _run_workspace_analysis(ws)}
+
+
+@app.post("/api/arbitrage")
+def arbitrage_endpoint(payload: ArbitrageRequest) -> dict[str, Any]:
+    card, summary = arbitrage_agent.evaluate_site_arbitrage(
+        sector=payload.sector,
+        acres=payload.acres,
+        capex_cr=payload.capex_cr,
+        workers=payload.workers,
+        preferred_district=payload.preferred_district,
+        raw_material_origin=payload.raw_material_origin,
+        customer_region=payload.customer_region,
+        plant_type=payload.plant_type,
+    )
+    return {"card": card, "summary": summary}
+
+
+@app.get("/api/workspaces/{ws_id}/packet.zip")
+def download_regulatory_packet(ws_id: str) -> Response:
+    ws = _require_workspace(ws_id)
+    zip_bytes = packet_agent.build_regulatory_zip(ws)
+    return Response(
+        content=zip_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{ws_id}_regulatory_packet.zip"'},
+    )
+
+
+@app.get("/api/workspaces/{ws_id}/dpi-schemas")
+def get_dpi_schemas(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    return packet_agent.build_dpi_schemas(ws)
+
+
+@app.post("/api/procurement/search")
+def search_procurement_suppliers(payload: ProcurementSearchRequest) -> dict[str, Any]:
+    return procurement_agent.search_suppliers(
+        category=payload.category,
+        sector=payload.sector,
+        district=payload.district,
+        location_hint=payload.location_hint,
+    )
+
+
+@app.post("/api/workspaces/{ws_id}/rfq")
+def add_workspace_rfq(ws_id: str, payload: RFQCreateRequest) -> dict[str, Any]:
+    _require_workspace(ws_id)
+    entry = db.add_rfq_entry(ws_id, payload.model_dump())
+    return {"rfq": entry}
+
+
+@app.patch("/api/rfq/{rfq_id}")
+def patch_rfq_entry(rfq_id: str, payload: RFQPatchRequest) -> dict[str, Any]:
+    patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not patch:
+        raise HTTPException(status_code=400, detail="No RFQ fields provided for update.")
+    updated = db.update_rfq_entry(rfq_id, patch)
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"RFQ entry {rfq_id!r} not found.")
+    return {"rfq": updated}
+
+
+@app.post("/api/procurement/parse-quote")
+def parse_quote_endpoint(payload: ParseQuoteRequest) -> dict[str, Any]:
+    parsed = procurement_agent.parse_vendor_quote(
+        quote_text=payload.quote_text,
+        vendor_name=payload.vendor_name,
+        benchmark_inr=payload.benchmark_inr,
+    )
+    if payload.rfq_id:
+        rfq_patch: dict[str, Any] = {
+            "status": "Quote Received",
+            "quote_raw": payload.quote_text,
+        }
+        if parsed["quoted_price_inr"] is not None:
+            rfq_patch["quoted_price_inr"] = parsed["quoted_price_inr"]
+        if parsed["quoted_gst_pct"] is not None:
+            rfq_patch["quoted_gst_pct"] = parsed["quoted_gst_pct"]
+        if parsed["quoted_lead_weeks"] is not None:
+            rfq_patch["quoted_lead_weeks"] = parsed["quoted_lead_weeks"]
+        if parsed["warranty_months"] is not None:
+            rfq_patch["warranty_months"] = parsed["warranty_months"]
+        db.update_rfq_entry(payload.rfq_id, rfq_patch)
+    return parsed
+
+
+@app.patch("/api/workspaces/{ws_id}/compliance/{task_id}")
+def toggle_workspace_compliance(
+    ws_id: str,
+    task_id: str,
+    payload: CompliancePatchRequest,
+) -> dict[str, Any]:
+    _require_workspace(ws_id)
+    updated = db.toggle_compliance_task(ws_id, task_id, payload.done, payload.notes)
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Compliance task {task_id!r} not found in {ws_id!r}.")
+    return {"task": updated}
+
+
+@app.post("/api/workspaces/{ws_id}/radar")
+def workspace_regulatory_radar(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    return ops_agent.scan_regulatory_radar(
+        sector=str(ws.get("sector") or "Manufacturing"),
+        district=str(ws.get("district") or "Dhar"),
+        nic_code=str(ws.get("nic_code") or "29301"),
+    )
+
+
+@app.post("/api/workspaces/{ws_id}/shopfloor")
+def log_shop_floor_incident(ws_id: str, payload: ShopFloorRequest) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    analysis = ops_agent.parse_shop_floor_log(payload.transcript, str(ws.get("sector") or "Manufacturing"))
+    line_name = (payload.line_name or "").strip() or analysis["line_name"]
+    severity = (payload.severity or "").strip() or analysis["severity"]
+    entry = db.add_shop_floor_log(
+        ws_id,
+        line_name=line_name,
+        severity=severity,
+        transcript=payload.transcript,
+        action_item=analysis["action_item"],
+    )
+    return {"log": entry, "analysis": analysis}
+
+
+@app.get("/api/workspaces/{ws_id}/tally.xml")
+def download_tally_xml(ws_id: str) -> Response:
+    ws = _require_workspace(ws_id)
+    xml_text = ops_agent.build_tally_xml(ws)
+    return Response(
+        content=xml_text.encode("utf-8"),
+        media_type="application/xml; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{ws_id}_tally_masters.xml"'},
+    )
+
+
+@app.get("/api/workspaces/{ws_id}/tally-preview")
+def get_tally_preview(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    return ops_agent.tally_preview_payload(ws)
+
+
+@app.post("/api/workspaces/{ws_id}/treds-simulate")
+def simulate_workspace_treds(ws_id: str, payload: TReDSSimulateRequest) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    capex_cr = payload.capex_cr if payload.capex_cr is not None else float(ws.get("capex_cr") or 10.0)
+    annual_rev_cr = (
+        payload.annual_revenue_cr
+        if payload.annual_revenue_cr is not None
+        else round(capex_cr * 1.5, 2)
+    )
+    return ops_agent.simulate_treds_cashflow(
+        capex_cr=capex_cr,
+        annual_revenue_cr=annual_rev_cr,
+        receivable_days=payload.receivable_days,
+        msme_share_pct=payload.msme_share_pct,
+        cc_rate_pct=payload.cc_rate_pct,
+        treds_rate_pct=payload.treds_rate_pct,
+    )
+
+
+@app.post("/api/voice/transcribe")
+async def transcribe_voice_endpoint(request: Request) -> JSONResponse:
+    ct = (request.headers.get("content-type") or "").strip().lower()
+    if ct.startswith("application/json"):
+        try:
+            body = await request.json()
+        except ValueError:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Invalid JSON body.", "voice_source": "none"},
+            )
+        if not isinstance(body, dict):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "JSON body must be an object.", "voice_source": "none"},
+            )
+        transcript = str(
+            body.get("transcript") or body.get("text") or body.get("text_override") or ""
+        ).strip()
+        mode = str(body.get("mode") or request.query_params.get("mode") or "setup")
+        if not transcript:
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Empty transcript text in JSON payload.", "voice_source": "none"},
+            )
+        res = voice.transcribe_and_extract(
+            b"",
+            "application/json",
+            mode=mode,
+            text_override=transcript,
+        )
+    else:
+        raw_bytes = await request.body()
+        audio_mime = request.headers.get("x-audio-mime") or ct or "audio/webm"
+        mode = request.headers.get("x-voice-mode") or request.query_params.get("mode") or "setup"
+        res = voice.transcribe_and_extract(raw_bytes, audio_mime, mode=mode)
+
+    if "error" in res:
+        status_code = int(res.pop("status_code", 400))
+        return JSONResponse(status_code=status_code, content=res)
+    return JSONResponse(status_code=200, content=res)
 
 
 @app.post("/api/chat")
