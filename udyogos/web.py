@@ -194,6 +194,20 @@ class ParseQuoteRequest(BaseModel):
     vendor_name: str = ""
     benchmark_inr: float | None = Field(default=None, gt=0.0)
     rfq_id: str | None = None
+    workspace_id: str | None = None
+    category: str | None = None
+    target_discount_pct: float | None = None
+
+
+class WorkspaceRunOverrides(BaseModel):
+    raw_material_origin: str | None = None
+    customer_region: str | None = None
+    acres: float | None = Field(default=None, gt=0.0, le=5000.0)
+    capex_cr: float | None = Field(default=None, gt=0.0, le=50000.0)
+    workers: int | None = Field(default=None, ge=1, le=100000)
+    district: str | None = None
+    sector: str | None = None
+    zone_id: str | None = None
 
 
 class CompliancePatchRequest(BaseModel):
@@ -212,14 +226,17 @@ class TReDSSimulateRequest(BaseModel):
     annual_revenue_cr: float | None = Field(default=None, gt=0.0)
     receivable_days: int = Field(default=60, ge=1, le=365)
     msme_share_pct: float = Field(default=70.0, ge=0.0, le=100.0)
-    cc_rate_pct: float = Field(default=11.5, ge=0.0, le=40.0)
+    cc_rate_pct: float | None = Field(default=None, ge=0.0, le=40.0)
+    bank_cc_rate_pct: float | None = Field(default=None, ge=0.0, le=40.0)
     treds_rate_pct: float = Field(default=8.2, ge=0.0, le=40.0)
 
 
-def _require_workspace(ws_id: str) -> dict[str, Any]:
+def _require_workspace(ws_id: str, auto_analyze: bool = False) -> dict[str, Any]:
     ws = db.get_workspace(ws_id)
     if ws is None:
         raise HTTPException(status_code=404, detail=f"Workspace {ws_id!r} not found.")
+    if auto_analyze and not ws.get("snapshot"):
+        ws = _run_workspace_analysis(ws)
     return ws
 
 
@@ -276,14 +293,23 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
     snapshot = {
         "analyzed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "site": site_card,
+        "zone_assessment": site_card,
         "pollution": poll_card,
+        "pollution_assessment": poll_card,
         "subsidies": sub_card,
+        "subsidy_breakdown": sub_card,
         "clearances": clr_card,
+        "clearance_pipeline": clr_card,
         "officers": off_card,
+        "officer_contacts": off_card,
         "supply_chain": grav_card,
+        "supply_chain_gravity": grav_card,
         "panchayat": panch_card,
+        "panchayat_protocol": panch_card,
         "arbitrage": arb_card,
+        "arbitrage_debate": arb_card,
         "dpr": dpr_card,
+        "dpr_ready": dpr_card,
         "summaries": {
             "site": site_sum,
             "pollution": poll_sum,
@@ -409,7 +435,7 @@ def create_workspace_endpoint(payload: WorkspaceCreate) -> dict[str, Any]:
 
 @app.get("/api/workspaces/{ws_id}")
 def get_workspace_endpoint(ws_id: str) -> dict[str, Any]:
-    return {"workspace": _require_workspace(ws_id)}
+    return {"workspace": _require_workspace(ws_id, auto_analyze=True)}
 
 
 @app.delete("/api/workspaces/{ws_id}")
@@ -420,10 +446,26 @@ def delete_workspace_endpoint(ws_id: str) -> dict[str, Any]:
     return {"deleted": True, "id": ws_id}
 
 
-@app.post("/api/workspaces/{ws_id}/run")
-def run_workspace_endpoint(ws_id: str) -> dict[str, Any]:
+def _apply_run_overrides(ws_id: str, overrides: WorkspaceRunOverrides | None) -> dict[str, Any]:
+    if overrides:
+        patch = {k: v for k, v in overrides.model_dump().items() if v is not None and (not isinstance(v, str) or v.strip())}
+        if patch:
+            set_sql = ", ".join(f"{k} = ?" for k in patch)
+            vals = list(patch.values()) + [datetime.now(timezone.utc).replace(microsecond=0).isoformat(), ws_id]
+            with db.get_conn() as conn:
+                conn.execute(f"UPDATE workspaces SET {set_sql}, updated_at = ? WHERE id = ?", vals)
     ws = _require_workspace(ws_id)
-    return {"workspace": _run_workspace_analysis(ws)}
+    return _run_workspace_analysis(ws)
+
+
+@app.post("/api/workspaces/{ws_id}/run")
+def run_workspace_endpoint(ws_id: str, payload: WorkspaceRunOverrides | None = None) -> dict[str, Any]:
+    return {"workspace": _apply_run_overrides(ws_id, payload)}
+
+
+@app.post("/api/workspaces/{ws_id}/analyze")
+def analyze_workspace_endpoint(ws_id: str, payload: WorkspaceRunOverrides | None = None) -> dict[str, Any]:
+    return {"workspace": _apply_run_overrides(ws_id, payload)}
 
 
 @app.post("/api/arbitrage")
@@ -488,11 +530,18 @@ def patch_rfq_entry(rfq_id: str, payload: RFQPatchRequest) -> dict[str, Any]:
 
 @app.post("/api/procurement/parse-quote")
 def parse_quote_endpoint(payload: ParseQuoteRequest) -> dict[str, Any]:
+    v_name = payload.vendor_name
+    if payload.rfq_id and not v_name:
+        with db.get_conn() as conn:
+            row = conn.execute("SELECT vendor_name FROM rfq_entries WHERE id = ?", (payload.rfq_id,)).fetchone()
+            if row:
+                v_name = str(row["vendor_name"] or "")
     parsed = procurement_agent.parse_vendor_quote(
         quote_text=payload.quote_text,
-        vendor_name=payload.vendor_name,
+        vendor_name=v_name,
         benchmark_inr=payload.benchmark_inr,
     )
+    rfq_updated = None
     if payload.rfq_id:
         rfq_patch: dict[str, Any] = {
             "status": "Quote Received",
@@ -506,7 +555,8 @@ def parse_quote_endpoint(payload: ParseQuoteRequest) -> dict[str, Any]:
             rfq_patch["quoted_lead_weeks"] = parsed["quoted_lead_weeks"]
         if parsed["warranty_months"] is not None:
             rfq_patch["warranty_months"] = parsed["warranty_months"]
-        db.update_rfq_entry(payload.rfq_id, rfq_patch)
+        rfq_updated = db.update_rfq_entry(payload.rfq_id, rfq_patch)
+    parsed["rfq_updated"] = rfq_updated
     return parsed
 
 
@@ -567,6 +617,7 @@ def get_tally_preview(ws_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/workspaces/{ws_id}/treds-simulate")
+@app.post("/api/workspaces/{ws_id}/treds")
 def simulate_workspace_treds(ws_id: str, payload: TReDSSimulateRequest) -> dict[str, Any]:
     ws = _require_workspace(ws_id)
     capex_cr = payload.capex_cr if payload.capex_cr is not None else float(ws.get("capex_cr") or 10.0)
@@ -575,12 +626,13 @@ def simulate_workspace_treds(ws_id: str, payload: TReDSSimulateRequest) -> dict[
         if payload.annual_revenue_cr is not None
         else round(capex_cr * 1.5, 2)
     )
+    cc_rate = payload.bank_cc_rate_pct if payload.bank_cc_rate_pct is not None else (payload.cc_rate_pct if payload.cc_rate_pct is not None else 11.5)
     return ops_agent.simulate_treds_cashflow(
         capex_cr=capex_cr,
         annual_revenue_cr=annual_rev_cr,
         receivable_days=payload.receivable_days,
         msme_share_pct=payload.msme_share_pct,
-        cc_rate_pct=payload.cc_rate_pct,
+        cc_rate_pct=cc_rate,
         treds_rate_pct=payload.treds_rate_pct,
     )
 
@@ -670,6 +722,11 @@ def trigger_dpr(
 @app.get("/api/dpr/{session_id}")
 def download_dpr(session_id: str) -> FileResponse:
     artifact = dpr_agent.get_dpr_artifact(session_id)
+    if artifact is None:
+        ws = db.get_workspace(session_id)
+        if ws is not None:
+            ws = _run_workspace_analysis(ws)
+            artifact = dpr_agent.get_dpr_artifact(session_id)
     if artifact is None:
         raise HTTPException(
             status_code=404,

@@ -297,17 +297,39 @@ def parse_vendor_quote(
                 f"guaranteed delivery schedule in weeks, and 24-month defect liability warranty for LOI review."
             )
 
+    gst_amount = round(price * ((gst if gst is not None else 18.0) / 100.0)) if price is not None else None
+    savings_potential = (
+        round(max(0.0, price - benchmark_inr))
+        if (price is not None and benchmark_inr and price > benchmark_inr)
+        else (round(price * 0.07) if price is not None else None)
+    )
+    if price is not None and benchmark_inr and price > benchmark_inr:
+        bench_note = f"Quote is {variance_pct:+.1f}% vs benchmark (INR {benchmark_inr:,.0f}); target ~7% value engineering reduction."
+    elif price is not None:
+        bench_note = f"Extracted base quote INR {price:,.0f}; requesting 7% target discount + TReDS settlement keeps cost inside MPIDC norm."
+    else:
+        bench_note = "Could not extract numeric base quote; share itemized BOQ rates to benchmark."
+
     return {
         "vendor_name": vendor_name,
         "quoted_price_inr": price,
+        "base_price_inr": price,
         "quoted_gst_pct": gst,
+        "gst_pct": gst,
+        "gst_amount_inr": gst_amount,
         "total_with_gst_inr": total_with_gst,
+        "total_landed_inr": total_with_gst,
         "quoted_lead_weeks": parsed["quoted_lead_weeks"],
+        "lead_time_weeks": parsed["quoted_lead_weeks"],
         "warranty_months": parsed["warranty_months"],
         "payment_terms": parsed["payment_terms"],
         "benchmark_inr": benchmark_inr,
         "variance_vs_benchmark_pct": variance_pct,
+        "benchmark_assessment": bench_note,
+        "savings_potential_inr": savings_potential,
         "counter_offer_draft": counter_offer,
+        "counter_offer_script": counter_offer,
+        "llm_synthesized": parser_source == "llm",
         "parser_source": parser_source,
     }
 

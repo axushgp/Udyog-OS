@@ -53,12 +53,13 @@ _LOCATION_DISTRICT_MAP: Final[tuple[tuple[str, str, str, str], ...]] = (
 
 _SECTOR_RULES: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
     (("pharma", "tablet", "capsule", "dawai", "api", "bulk drug", "formulation"), "Pharmaceuticals"),
-    (("corrugat", "carton", "box", "dibba", "gatta", "packaging"), "Corrugated Packaging"),
-    (("warehous", "godown", "cold storage", "cold chain", "3pl", "logistics"), "Warehousing & Logistics"),
+    (("corrugat", "carton", "box", "dibba", "gatta", "packaging"), "Packaging & Corrugated Boxes"),
+    (("warehous", "godown", "cold storage", "cold chain", "3pl", "logistics"), "Grade-A Warehousing"),
     (("auto", "ev", "cnc", "stamping", "brake", "gear", "axle", "chassis"), "Auto Components"),
     (("food", "agro", "dairy", "snack", "namkeen", "masala", "atta", "beverage"), "Food Processing"),
-    (("textile", "garment", "kapda", "spinning", "weaving", "apparel"), "Textiles"),
-    (("solar", "pv", "panel", "renewable", "battery", "electronics"), "Solar & Electronics"),
+    (("textile", "garment", "kapda", "spinning", "weaving", "apparel"), "Textiles & Apparel"),
+    (("electronic", "pcb", "esdm", "semiconductor"), "Electronics & ESDM"),
+    (("solar", "pv", "panel", "renewable", "battery", "wind"), "Renewable Equipment"),
 )
 
 

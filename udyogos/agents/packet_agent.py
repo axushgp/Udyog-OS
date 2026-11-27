@@ -442,6 +442,10 @@ def build_dpi_schemas(ws: dict[str, Any]) -> dict[str, Any]:
             "Export-ready schemas aligned to DPI specs "
             "(requires official agency sandbox onboarding for live API submission)"
         ),
+        "disclaimer": (
+            "Export-ready schemas aligned to DPI specs "
+            "(requires official agency sandbox onboarding for live API submission)"
+        ),
         "schemas": {
             "invest_mp_caf": {
                 "schema_standard": "InvestMP-eNivesh-CAF-v2",

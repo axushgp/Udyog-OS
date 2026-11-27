@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
+import os
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -33,7 +38,7 @@ def test_overview_health_and_zones() -> None:
     assert r_over.status_code == 200
     over = r_over.json()
     assert over["state"] == "Madhya Pradesh"
-    assert over["totals"]["tools"] == 13
+    assert over["totals"]["tools"] == 14
     assert len(over["zones"]) >= 8
 
     r_zones = client.get("/api/zones")
@@ -96,6 +101,21 @@ def test_all_13_tools_and_real_pdf_dpr() -> None:
     assert c12["kind"] == "future_readiness"
     assert c12["overall_score"] > 70
 
+    c13, _ = mp_tools.run_site_arbitrage_debate("Pharmaceuticals", 5.0, 20.0, 150, "Dhar", "Ankleshwar", "JNPT Mumbai")
+    assert c13["kind"] == "arbitrage_debate"
+    assert len(c13["candidates"]) >= 2
+    assert c13["recommended_zone_id"]
+
+    # Confirm de-stubbed OSRM/village/NIC-CPCB/vendor diversity
+    c9_alt, _ = mp_tools.run_supply_chain_gravity("mandideep-industrial-area", "Pune", "Delhi NCR", "Auto")
+    assert c9_alt["inbound_corridor"]["distance_km"] != 580.0
+    assert c9_alt["inbound_corridor"]["distance_km"] != c9["inbound_corridor"]["distance_km"]
+    c10_dewas, _ = mp_tools.run_panchayat_friction_check("dewas-industrial-area", "Auto Components")
+    assert all(v["name"] != "Sagore" for v in c10_dewas["adjacent_villages"])
+    c5_box, _ = mp_tools.run_pollution_check("Packaging & Corrugated Boxes", "Corrugated carton glue line", "Low wash")
+    assert c5_box["nic_code"] == "17021"
+    assert c5_box["cpcb_category"] == "Green"
+
     # DPR compile + PDF download endpoint sanity check
     client = TestClient(app)
     r_dpr = client.post(
@@ -133,4 +153,153 @@ def test_deterministic_demo_journeys_sse() -> None:
         events = list(chat._rules_fallback([{"role": "user", "content": prompt}]))
         cards = [e["card"]["kind"] for e in events if e["type"] == "card"]
         assert "zone_assessment" in cards
+        assert ("arbitrage_debate" in cards or "warehouse_yield" in cards)
         assert any(e["type"] == "done" for e in events)
+
+
+def test_phase8_os_workspace_and_execution_apis(tmp_path: Path, monkeypatch) -> None:
+    db_file = tmp_path / "test_os.sqlite"
+    dpr_dir = tmp_path / "test_dpr"
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(db_file))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(dpr_dir))
+
+    from udyogos import db
+    db.init_db(force_seed=True)
+    warm_cache()
+    client = TestClient(app)
+
+    # 1. Seeded workspaces & auto-snapshot on GET
+    r_list = client.get("/api/workspaces")
+    assert r_list.status_code == 200
+    wss = r_list.json()["workspaces"]
+    assert len(wss) >= 2
+
+    r_get = client.get("/api/workspaces/ws-pharma-pithampur")
+    assert r_get.status_code == 200
+    ws_detail = r_get.json()["workspace"]
+    assert "arbitrage_debate" in ws_detail["snapshot"]
+    assert "dpr_ready" in ws_detail["snapshot"]
+
+    # 2. Create custom workspace + analyze overrides
+    r_create = client.post(
+        "/api/workspaces",
+        json={
+            "name": "Malwa Box Makers Pvt Ltd",
+            "sector": "Packaging & Corrugated Boxes",
+            "district": "Dewas",
+            "acres": 3.0,
+            "capex_cr": 5.0,
+            "workers": 60,
+            "raw_material_origin": "Ahmedabad",
+            "customer_region": "Delhi NCR",
+        },
+    )
+    assert r_create.status_code == 200
+    new_ws = r_create.json()["workspace"]
+    ws_id = new_ws["id"]
+    assert new_ws["cpcb_category"] == "Green"
+
+    r_run = client.post(
+        f"/api/workspaces/{ws_id}/analyze",
+        json={"raw_material_origin": "Pune", "customer_region": "Central India"},
+    )
+    assert r_run.status_code == 200
+    assert r_run.json()["workspace"]["raw_material_origin"] == "Pune"
+
+    # 3. Regulatory Submission ZIP (4 PDFs + manifest.json)
+    r_zip = client.get(f"/api/workspaces/{ws_id}/packet.zip")
+    assert r_zip.status_code == 200
+    assert r_zip.headers["content-type"].startswith("application/zip")
+    with zipfile.ZipFile(io.BytesIO(r_zip.content), "r") as zf:
+        names = set(zf.namelist())
+        expected_pdfs = {
+            "01_InvestMP_eNivesh_CAF.pdf",
+            "02_MPPCB_CTE_Technical_Annexure.pdf",
+            "03_MPIDC_Land_Allotment_Letter.pdf",
+            "04_Bankable_5Yr_DPR.pdf",
+        }
+        assert expected_pdfs.issubset(names)
+        assert "manifest.json" in names
+        for p in expected_pdfs:
+            assert zf.read(p)[:5] == b"%PDF-"
+
+    # 4. DPI schemas
+    r_dpi = client.get(f"/api/workspaces/{ws_id}/dpi-schemas")
+    assert r_dpi.status_code == 200
+    assert "invest_mp_caf" in r_dpi.json()["schemas"]
+    assert "disclaimer" in r_dpi.json()
+
+    # 5. Procurement search, RFQ create/patch & AI quote parser
+    r_sup = client.post(
+        "/api/procurement/search",
+        json={"category": "PEB & Civil", "sector": "Packaging", "district": "Dewas"},
+    )
+    assert r_sup.status_code == 200
+    assert len(r_sup.json()["suppliers"]) >= 1
+
+    r_rfq = client.post(
+        f"/api/workspaces/{ws_id}/rfq",
+        json={"vendor_name": "Test PEB Partner", "category": "PEB & Civil"},
+    )
+    assert r_rfq.status_code == 200
+    rfq_id = r_rfq.json()["rfq"]["id"]
+
+    r_pq = client.post(
+        "/api/procurement/parse-quote",
+        json={
+            "rfq_id": rfq_id,
+            "quote_text": "Rs 65 Lakh basic + 18% GST, delivery in 8 weeks, 24 months warranty.",
+        },
+    )
+    assert r_pq.status_code == 200
+    pq = r_pq.json()
+    assert pq["base_price_inr"] == 6500000.0
+    assert pq["total_landed_inr"] is not None
+    assert pq["counter_offer_script"]
+    assert pq["rfq_updated"]["status"] == "Quote Received"
+
+    # 6. Compliance calendar toggle, Radar updates, Shop-floor Hinglish, Tally XML & TReDS
+    first_task_id = new_ws["compliance_tasks"][0]["id"]
+    r_comp = client.patch(f"/api/workspaces/{ws_id}/compliance/{first_task_id}", json={"done": True, "notes": "Filed"})
+    assert r_comp.status_code == 200
+    assert r_comp.json()["task"]["done"] in (1, True)
+
+    r_rad = client.post(f"/api/workspaces/{ws_id}/radar")
+    assert r_rad.status_code == 200
+    assert len(r_rad.json()["updates"]) >= 4
+
+    r_sf = client.post(
+        f"/api/workspaces/{ws_id}/shopfloor",
+        json={"transcript": "Line 2 boiler motor garam ho raha hai aur pressure drop hai"},
+    )
+    assert r_sf.status_code == 200
+    assert r_sf.json()["log"]["severity"] == "High"
+
+    r_xml = client.get(f"/api/workspaces/{ws_id}/tally.xml")
+    assert r_xml.status_code == 200
+    root = ET.fromstring(r_xml.content)
+    assert root.tag == "ENVELOPE"
+
+    r_treds = client.post(
+        f"/api/workspaces/{ws_id}/treds",
+        json={"annual_revenue_cr": 15.0, "receivable_days": 60, "bank_cc_rate_pct": 12.0, "treds_rate_pct": 8.2},
+    )
+    assert r_treds.status_code == 200
+    tr = r_treds.json()
+    assert tr["cash_freed_cr"] > 0
+    assert tr["annual_interest_saved_lakhs"] > 0
+
+    # 7. Hinglish Voice JSON parser + Delete workspace cleanup
+    r_voice = client.post(
+        "/api/voice/transcribe",
+        json={"transcript": "Bhaiya Dewas mein 3 acre par 5 crore ka corrugated box plant lagana hai, 60 workers", "mode": "setup"},
+    )
+    assert r_voice.status_code == 200
+    v_data = r_voice.json()
+    assert v_data["extracted"]["district"] == "Dewas"
+    assert v_data["extracted"]["capex_cr"] == 5.0
+    assert v_data["extracted"]["acres"] == 3.0
+
+    r_del = client.delete(f"/api/workspaces/{ws_id}")
+    assert r_del.status_code == 200
+    assert r_del.json()["deleted"] is True
