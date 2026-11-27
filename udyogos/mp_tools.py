@@ -13,6 +13,7 @@ import math
 from collections.abc import Callable
 from typing import Any
 
+from .agents.arbitrage_agent import evaluate_site_arbitrage
 from .agents.dignitary_agent import analyze_dignitaries
 from .agents.dpr_agent import compile_dpr_report
 from .data_loader import get_mp_data
@@ -1372,6 +1373,34 @@ def get_2036_readiness_score(
 
 
 # ---------------------------------------------------------------------------
+# 14. run_site_arbitrage_debate -> "arbitrage_debate"
+# ---------------------------------------------------------------------------
+
+
+def run_site_arbitrage_debate(
+    sector: str,
+    acres: float,
+    capex_cr: float,
+    workers: int,
+    preferred_district: str = "",
+    raw_material_origin: str = "Mumbai",
+    customer_region: str = "Delhi NCR",
+    plant_type: str = "Manufacturing Unit",
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Compare top 3 diverse MP districts on 5-year incentives, land, and OSRM freight."""
+    return evaluate_site_arbitrage(
+        sector=sector,
+        acres=acres,
+        capex_cr=capex_cr,
+        workers=workers,
+        preferred_district=preferred_district,
+        raw_material_origin=raw_material_origin,
+        customer_region=customer_region,
+        plant_type=plant_type,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Tool registry export
 # ---------------------------------------------------------------------------
 
@@ -1389,6 +1418,7 @@ MP_TOOLS: dict[str, Callable[..., tuple[dict[str, Any], dict[str, Any]]]] = {
     "run_panchayat_friction_check": run_panchayat_friction_check,
     "run_warehouse_yield_model": run_warehouse_yield_model,
     "get_2036_readiness_score": get_2036_readiness_score,
+    "run_site_arbitrage_debate": run_site_arbitrage_debate,
 }
 
 __all__ = [
@@ -1406,4 +1436,5 @@ __all__ = [
     "run_panchayat_friction_check",
     "run_warehouse_yield_model",
     "get_2036_readiness_score",
+    "run_site_arbitrage_debate",
 ]
