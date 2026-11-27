@@ -174,6 +174,40 @@ export interface WarehouseYieldCard {
   demand_drivers: string[];
 }
 
+export interface ArbitrageDebateCard {
+  kind: "arbitrage_debate";
+  inputs: {
+    sector: string;
+    acres: number;
+    capex_cr: number;
+    workers: number;
+    raw_material_origin: string;
+    customer_region: string;
+  };
+  recommended_zone_id: string;
+  recommended_zone_name: string;
+  winning_district: string;
+  net_5yr_npv_advantage_cr: number;
+  candidates: {
+    zone_id: string;
+    name: string;
+    district: string;
+    tier: string;
+    incentive_5yr_cr: number;
+    land_cost_cr: number;
+    annual_freight_cr: number;
+    freight_5yr_cr: number;
+    net_5yr_value_cr: number;
+    zld_required: boolean;
+    verdict: string;
+  }[];
+  strategist_claim: string;
+  critic_rebuttal: string;
+  final_synthesis: string;
+  debate_trace: { agent: string; point: string; delta_cr?: number }[];
+  meta?: { llm_synthesized?: boolean; route_source?: string };
+}
+
 export type ChatCard =
   | { kind: "letter"; office_id: string; to: { label: string; email: string; address: string }; subject: string | null; letter: string | null;
       problem: string | null; overdue: boolean | null; uncertain: boolean | null; caveats: string[] }
@@ -197,7 +231,8 @@ export type ChatCard =
   | FutureReadinessCard
   | SupplyChainGravityCard
   | PanchayatProtocolCard
-  | WarehouseYieldCard;
+  | WarehouseYieldCard
+  | ArbitrageDebateCard;
 
 export type Part = { type: "text"; text: string } | { type: "card"; card: ChatCard };
 export interface Reply { parts: Part[]; status: string | null; by: string | null; note: string; error: string | null; memory: string; done: boolean }
@@ -291,6 +326,7 @@ export function cardOffice(card: ChatCard): string | null {
     case "busy": return card.label;
     case "letter": return card.to.label;
     case "zone_assessment": return card.recommended_zone.name;
+    case "arbitrage_debate": return card.recommended_zone_name;
     case "officer_contacts": return card.district;
     case "cluster_synergy": return card.zone;
     case "panchayat_protocol": return card.zone_id;

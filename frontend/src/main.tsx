@@ -12,6 +12,7 @@ import NotFound from "./pages/NotFound";
 const MapPage = lazy(() => import("./pages/MapPage"));
 const ZonesPage = lazy(() => import("./pages/ZonesPage"));
 const Method = lazy(() => import("./pages/Method"));
+const OSWorkspace = lazy(() => import("./pages/OSWorkspace"));
 const wait = <div className="h-[80vh]" />;
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -23,6 +24,7 @@ const router = createBrowserRouter([
   {
     path: "/", element: <Shell />, errorElement: <ErrorPage />, children: [
       { index: true, element: <Chat /> },
+      { path: "os", element: <Suspense fallback={wait}><OSWorkspace /></Suspense> },
       { path: "map", element: <Suspense fallback={wait}><MapPage /></Suspense> },
       { path: "zones", element: <Suspense fallback={wait}><ZonesPage /></Suspense> },
       { path: "how-it-works", element: <Suspense fallback={wait}><Method /></Suspense> },

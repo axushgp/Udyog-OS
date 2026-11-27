@@ -1,18 +1,27 @@
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, Menu as MenuIcon, Search, X } from "lucide-react";
+import { ArrowUpRight, Factory, Layers, Menu as MenuIcon, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 import { apiUrl, useJSON, type Overview } from "../lib/api";
-import { BRAND, WORDMARKS } from "../lib/wordmarks";
+import { listWorkspaces, type WorkspaceSummary } from "../lib/os";
 import { cn } from "../lib/ui";
+import { BRAND, WORDMARKS } from "../lib/wordmarks";
 import { CORE_ZONES, ZONE_COLORS, parseZonesResponse, type IndustrialZone, type ZoneCategory } from "../lib/zones";
 
 const CATEGORIES: ZoneCategory[] = ["SEZ", "Established MIDC", "Upcoming"];
 
+const OS_APPS = [
+  { id: "arbitrage", label: "Site & Arbitrage Lab", note: "3-zone NPV debate, OSRM gravity & Panchayat check", to: "/os?tab=arbitrage" },
+  { id: "vault", label: "CAF & Document Vault", note: "1-click regulatory .zip packet, DPR & DPI schemas", to: "/os?tab=vault" },
+  { id: "procurement", label: "Procurement & RFQ Desk", note: "Tavily vendor search, RFQ ledger & AI quote parser", to: "/os?tab=procurement" },
+  { id: "ops", label: "Day-2 Autopilot & Tally", note: "Compliance calendar, radar, Hinglish log, Tally XML & TReDS", to: "/os?tab=ops" },
+];
+
 export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const [zones, setZones] = useState<IndustrialZone[]>(CORE_ZONES);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
   const navigate = useNavigate();
   const go = (to: string) => { onOpenChange(false); navigate(to); };
 
@@ -23,6 +32,9 @@ export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((payload) => { if (!cancelled) setZones(parseZonesResponse(payload)); })
       .catch(() => { /* keep CORE_ZONES fallback */ });
+    listWorkspaces()
+      .then((list) => { if (!cancelled) setWorkspaces(list); })
+      .catch(() => { /* backend may be offline */ });
     return () => { cancelled = true; };
   }, [open]);
 
@@ -35,26 +47,62 @@ export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/25 backdrop-blur-[3px] transition-opacity duration-300 starting:opacity-0" />
         <Dialog.Content className="fixed left-1/2 top-[12vh] z-50 w-[min(660px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[1.6rem] border border-rule/80 bg-card/[0.93] shadow-[var(--shadow-float)] outline-none backdrop-blur-2xl backdrop-saturate-150 transition-[opacity,transform,scale] duration-300 ease-[var(--ease-out-expo)] starting:scale-[0.97] starting:opacity-0">
-          <Dialog.Title className="sr-only">Find an industrial zone</Dialog.Title>
-          <Dialog.Description className="sr-only">Type a zone name, district, or sector, then press Enter to open it on the map.</Dialog.Description>
-          <Command label="Find an industrial zone" className="flex flex-col" loop>
+          <Dialog.Title className="sr-only">UDYOG-OS Command Palette</Dialog.Title>
+          <Dialog.Description className="sr-only">Switch plant workspaces, open OS apps, find an industrial zone, or navigate pages.</Dialog.Description>
+          <Command label="UDYOG-OS Command Palette" className="flex flex-col" loop>
             <div className="flex items-center gap-3 border-b border-rule/80 px-5">
               <Search className="size-[18px] shrink-0 text-brand" aria-hidden />
-              <Command.Input autoFocus placeholder="Find a zone: Pithampur, Dewas, Sanwer Road, Pharma SEZ" className="h-[3.75rem] min-w-0 flex-1 bg-transparent text-[1.05rem] text-ink outline-none placeholder:text-muted" />
+              <Command.Input autoFocus placeholder="Switch plant, open OS app, or find a zone: Pithampur, Dewas, Arbitrage, Tally" className="h-[3.75rem] min-w-0 flex-1 bg-transparent text-[1.05rem] text-ink outline-none placeholder:text-muted" />
               <button type="button" onClick={() => onOpenChange(false)} className={cn(kbd, "cursor-pointer px-1.5 hover:text-ink")} aria-label="Close">esc</button>
             </div>
             <Command.List className="max-h-[min(56vh,480px)] scroll-py-2 overflow-y-auto overscroll-contain px-2 pb-2">
               <Command.Empty className="px-6 py-12 text-center">
-                <span className="serif block text-2xl text-ink">No matching zone.</span>
-                <span className="mt-1 block text-sm text-muted">Try Pithampur, Dewas, Sanwer Road, or a sector like Pharma.</span>
+                <span className="serif block text-2xl text-ink">No matching workspace, app, or zone.</span>
+                <span className="mt-1 block text-sm text-muted">Try Arbitrage, CAF Vault, Procurement, Tally, Pithampur, or Dewas.</span>
               </Command.Empty>
+
+              {workspaces.length > 0 && (
+                <Command.Group heading="Switch Plant Workspace" className={heading}>
+                  {workspaces.map((ws) => (
+                    <Command.Item
+                      key={ws.id}
+                      value={`plant workspace ${ws.name} ${ws.sector} ${ws.district}`}
+                      onSelect={() => go(`/os?ws=${encodeURIComponent(ws.id)}`)}
+                      className={item}
+                    >
+                      <Factory className="size-3.5 shrink-0 text-brand" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate font-medium">{ws.name}</span>
+                      <span className="hidden text-xs text-muted sm:inline">{ws.district} · {ws.sector}</span>
+                      <span className="tnum text-[11px] font-mono text-muted">₹{ws.capex_cr} Cr</span>
+                      <span className={cn(kbd, "opacity-0 transition-opacity group-data-[selected=true]:opacity-100")} aria-hidden>↵</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+
+              <Command.Group heading="Open OS Apps" className={heading}>
+                {OS_APPS.map((app) => (
+                  <Command.Item
+                    key={app.id}
+                    value={`os app ${app.label} ${app.note}`}
+                    onSelect={() => go(app.to)}
+                    className={item}
+                  >
+                    <Layers className="size-3.5 shrink-0 text-kept" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate font-medium">{app.label}</span>
+                    <span className="hidden max-w-[240px] truncate text-xs text-muted sm:inline">{app.note}</span>
+                    <span className={cn(kbd, "opacity-0 transition-opacity group-data-[selected=true]:opacity-100")} aria-hidden>↵</span>
+                  </Command.Item>
+                ))}
+              </Command.Group>
+
               {CATEGORIES.map((cat) => {
                 const groupZones = zones.filter((z) => z.category === cat);
                 if (!groupZones.length) return null;
                 return (
-                  <Command.Group key={cat} heading={cat} className={heading}>
+                  <Command.Group key={cat} heading={`Find an Industrial Zone · ${cat}`} className={heading}>
                     {groupZones.map((z) => (
-                      <Command.Item key={z.id} value={`${z.name} ${z.district} ${z.dominantSector} ${z.category}`} onSelect={() => go(`/map?zone=${encodeURIComponent(z.id)}`)} className={item}>
+                      <Command.Item key={z.id} value={`zone ${z.name} ${z.district} ${z.dominantSector} ${z.category}`} onSelect={() => go(`/map?zone=${encodeURIComponent(z.id)}`)} className={item}>
                         <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: ZONE_COLORS[z.category] }} aria-hidden />
                         <span className="min-w-0 flex-1 truncate font-medium">{z.name}</span>
                         <span className="hidden text-xs text-muted sm:inline">{z.district}</span>
@@ -65,9 +113,10 @@ export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange
                   </Command.Group>
                 );
               })}
-              <Command.Group heading="Pages" className={heading}>
+
+              <Command.Group heading="Navigate Pages" className={heading}>
                 {nav.map((n) => (
-                  <Command.Item key={n.to} value={`page ${n.label}`} onSelect={() => go(n.to)} className={item}>
+                  <Command.Item key={n.to} value={`page ${n.label} ${n.note}`} onSelect={() => go(n.to)} className={item}>
                     <span className="size-2.5 shrink-0 rounded-full bg-brand/30" aria-hidden />
                     <span className="flex-1 font-medium">{n.label}</span>
                     <span className={cn(kbd, "opacity-0 transition-opacity group-data-[selected=true]:opacity-100")} aria-hidden>↵</span>
@@ -97,6 +146,7 @@ export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange
 
 const nav = [
   { to: "/", label: "Ask", end: true, note: "Site selection, MPIPP subsidies, clearances & DPR" },
+  { to: "/os", label: "OS Desk", note: "Persistent plants, Arbitrage Lab, CAF ZIP, RFQs & Day-2 Ops" },
   { to: "/map", label: "Map", note: "MP industrial zones, SEZs, land rates & CETP status" },
   { to: "/zones", label: "Zones", note: "Explore Indore–Malwa & MP industrial clusters" },
   { to: "/how-it-works", label: "How it works", note: "How UDYOG-OS verifies policy & zone intelligence" },
@@ -131,7 +181,7 @@ function NavLinks() {
     <div className="relative flex items-center" onPointerLeave={() => setHover(null)}>
       {nav.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} onPointerEnter={() => setHover(n.to)}
-          className={({ isActive }) => cn("relative rounded-full px-4 py-2 text-[14.5px] font-medium transition-colors duration-300",
+          className={({ isActive }) => cn("relative whitespace-nowrap rounded-full px-3.5 py-2 text-[14.5px] font-medium transition-colors duration-300",
             isActive ? "text-paper" : "text-ink-2 hover:text-ink")}>
           {({ isActive }) => (
             <>
@@ -184,7 +234,7 @@ function MobileMenu({ open, onOpenChange, onSearch }: { open: boolean; onOpenCha
                 </nav>
                 <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.5, delay: 0.4 }}>
                   <button onClick={() => { onOpenChange(false); onSearch(); }} className="flex h-12 w-full items-center gap-2.5 rounded-full border border-rule bg-card px-5 text-[15px] text-muted">
-                    <Search className="size-4" aria-hidden />Find a zone
+                    <Search className="size-4" aria-hidden />Command palette
                   </button>
                 </motion.div>
               </motion.div>
@@ -217,15 +267,15 @@ export function Shell() {
     <div className="min-h-dvh bg-paper text-ink">
       <header className="pointer-events-none sticky top-0 z-40 px-3 pt-2 sm:px-5 sm:pt-3">
         <div className={cn("pointer-events-auto mx-auto flex h-14 items-center gap-2 rounded-full border pl-4 pr-2 transition-[max-width,background-color,border-color,box-shadow] duration-700 ease-[var(--ease-out-expo)] sm:pl-5",
-          scrolled ? "glass max-w-4xl border-rule/70 shadow-[var(--shadow-soft)]" : "max-w-7xl border-transparent")}>
+          scrolled ? "glass max-w-5xl border-rule/70 shadow-[var(--shadow-soft)]" : "max-w-7xl border-transparent")}>
           <NavLink to="/" className="group flex shrink-0 items-center rounded-lg" aria-label="UDYOG-OS home">
             <Wordmark cycle className="h-[30px] text-ink transition-transform duration-500 ease-[var(--ease-out-expo)] group-hover:-rotate-1 sm:h-8" />
           </NavLink>
           <nav className="mx-auto hidden md:block" aria-label="Main"><NavLinks /></nav>
           <div className="ml-auto flex items-center gap-1.5 md:ml-0">
-            <button onClick={() => setSearching(true)} aria-label="Find a zone"
+            <button onClick={() => setSearching(true)} aria-label="Open UDYOG-OS command palette"
               className="group flex size-10 items-center justify-center gap-2 rounded-full text-sm text-muted transition hover:bg-ink/[0.06] hover:text-ink lg:w-auto lg:border lg:border-rule/80 lg:bg-card/70 lg:pl-3.5 lg:pr-2">
-              <Search className="size-4" aria-hidden /><span className="hidden lg:inline">Find a zone</span>
+              <Search className="size-4" aria-hidden /><span className="hidden lg:inline">OS &amp; Zones</span>
               <kbd className="hidden rounded-md border border-rule bg-paper px-1.5 py-0.5 font-sans text-[11px] text-muted lg:inline">⌘K</kbd>
             </button>
             <div className="md:hidden"><MobileMenu open={menu} onOpenChange={setMenu} onSearch={() => setSearching(true)} /></div>
@@ -252,6 +302,7 @@ export function Footer({ asOf }: { asOf?: string; searches?: number }) {
           </NavLink>
           <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
             <NavLink className={link} to="/">Ask</NavLink>
+            <NavLink className={link} to="/os">OS Desk</NavLink>
             <NavLink className={link} to="/map">Map</NavLink>
             <NavLink className={link} to="/zones">Zones</NavLink>
             <NavLink className={link} to="/how-it-works">How it works</NavLink>

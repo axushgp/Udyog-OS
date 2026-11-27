@@ -8,6 +8,7 @@ import { cn, safeUrl } from "../lib/ui";
 import { Mono } from "./bits";
 import { SearchId } from "./explain";
 import {
+  ArbitrageDebateCard,
   ClearancePipelineCard,
   ClusterSynergyCard,
   DignitaryProtocolCard,
@@ -26,6 +27,7 @@ import {
 const panel = "rounded-[1.5rem] border border-rule/80 bg-card shadow-[0_1px_2px_rgb(40_22_80/0.04)]";
 
 export {
+  ArbitrageDebateCard,
   ClearancePipelineCard,
   ClusterSynergyCard,
   DignitaryProtocolCard,
@@ -137,6 +139,8 @@ function CardBody({ card, onAsk }: { card: ChatCard; onAsk: (text: string) => vo
       return <PanchayatProtocolCard card={card} />;
     case "warehouse_yield":
       return <WarehouseYieldCard card={card} />;
+    case "arbitrage_debate":
+      return <ArbitrageDebateCard card={card} />;
     case "letter":
       return <Letter card={card} />;
     case "search":
