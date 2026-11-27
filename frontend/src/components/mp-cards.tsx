@@ -19,6 +19,7 @@ import {
   MessageCircle,
   Network,
   Phone,
+  Scale,
   ShieldAlert,
   Sparkles,
   Star,
@@ -29,6 +30,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type {
+  ArbitrageDebateCard as ArbitrageDebateData,
   ClearancePipelineCard as ClearancePipelineData,
   ClusterSynergyCard as ClusterSynergyData,
   DPRReadyCard as DPRReadyData,
@@ -1125,6 +1127,162 @@ export function WarehouseYieldCard({ card }: { card: WarehouseYieldData }) {
               </li>
             ))}
           </ul>
+        </div>
+      </div>
+    </MPFrame>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 14. ArbitrageDebateCard (3-Zone NPV Comparison + Adversarial Agent Trace)
+// ---------------------------------------------------------------------------
+const fmtCr = (v: number) => `${v >= 0 ? "" : "-"}₹ ${Math.abs(v).toFixed(2)} Cr`;
+
+export function ArbitrageDebateCard({ card, className }: { card: ArbitrageDebateData; className?: string }) {
+  const adv = Number(card.net_5yr_npv_advantage_cr ?? 0);
+  return (
+    <MPFrame
+      label="Multi-Agent Site & Subsidy Arbitrage"
+      title={`${card.inputs.sector} · ${card.inputs.acres} ac · ₹${card.inputs.capex_cr} Cr · ${card.inputs.raw_material_origin} → ${card.inputs.customer_region}`}
+      badge={<Pill tone="kept">+₹ {adv.toFixed(2)} Cr vs runner-up</Pill>}
+      className={className}
+    >
+      <div className={cn(panel, "overflow-hidden")}>
+        {/* Winning Zone Header */}
+        <div className="border-b border-rule/70 px-5 py-5 sm:px-7">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Pill tone="kept">Winning Zone</Pill>
+                {card.meta?.route_source && <Pill tone="brand">{card.meta.route_source}</Pill>}
+                {card.meta?.llm_synthesized && <Pill tone="neutral">LLM Arbitrated</Pill>}
+              </div>
+              <h4 className="serif mt-2 text-[1.4rem] leading-snug text-ink">{card.recommended_zone_name}</h4>
+              <p className="mt-0.5 text-xs text-muted">
+                {card.winning_district} District · <Mono>{card.recommended_zone_id}</Mono> · {card.inputs.workers} workers
+              </p>
+              <Link
+                to={`/map?zone=${encodeURIComponent(card.recommended_zone_id)}`}
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              >
+                <MapPin className="size-3" aria-hidden /> Inspect on MP zone map
+              </Link>
+            </div>
+            <div className="rounded-2xl border border-kept/25 bg-kept-soft/50 px-4 py-3 text-right">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-kept">5-Yr Net NPV Advantage</p>
+              <p className="serif tnum mt-0.5 text-2xl font-semibold text-kept sm:text-3xl">+₹ {adv.toFixed(2)} Cr</p>
+              <p className="text-[11px] text-ink-2">after land &amp; OSRM freight</p>
+            </div>
+          </div>
+        </div>
+
+        {/* 3-Zone Comparison Grid / Table */}
+        <div className="overflow-x-auto border-b border-rule/70">
+          <table className="w-full min-w-[660px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-rule/70 bg-paper/60 text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <th scope="col" className="px-5 py-3 sm:px-6">Zone &amp; Tier</th>
+                <th scope="col" className="px-3 py-3 text-right">5-Yr Subsidies</th>
+                <th scope="col" className="px-3 py-3 text-right">Land Cost</th>
+                <th scope="col" className="px-3 py-3 text-right">5-Yr OSRM Freight</th>
+                <th scope="col" className="px-3 py-3 text-right">Net 5-Yr Value</th>
+                <th scope="col" className="px-5 py-3 text-right sm:px-6">ZLD</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-rule/70">
+              {card.candidates.map((c) => {
+                const winner = c.zone_id === card.recommended_zone_id;
+                return (
+                  <tr key={c.zone_id} className={cn("transition-colors", winner ? "bg-kept-soft/25" : "bg-card hover:bg-paper/40")}>
+                    <td className="px-5 py-3.5 sm:px-6">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-ink">{c.name}</span>
+                        {winner && <Pill tone="kept">Winner</Pill>}
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {c.district} · {c.tier}
+                        {c.verdict ? ` · ${c.verdict}` : ""}
+                      </p>
+                    </td>
+                    <td className="tnum whitespace-nowrap px-3 py-3.5 text-right font-mono text-xs font-semibold text-kept">
+                      +₹ {Math.abs(c.incentive_5yr_cr).toFixed(2)} Cr
+                    </td>
+                    <td className="tnum whitespace-nowrap px-3 py-3.5 text-right font-mono text-xs text-ink-2">
+                      -₹ {Math.abs(c.land_cost_cr).toFixed(2)} Cr
+                    </td>
+                    <td className="tnum whitespace-nowrap px-3 py-3.5 text-right">
+                      <span className="block font-mono text-xs text-ink-2">-₹ {Math.abs(c.freight_5yr_cr).toFixed(2)} Cr</span>
+                      <span className="block font-mono text-[10.5px] text-muted">₹{c.annual_freight_cr.toFixed(2)} Cr/yr</span>
+                    </td>
+                    <td className={cn("tnum whitespace-nowrap px-3 py-3.5 text-right font-mono text-sm font-semibold", winner ? "text-kept" : "text-ink")}>
+                      {fmtCr(c.net_5yr_value_cr)}
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3.5 text-right sm:px-6">
+                      <Pill tone={c.zld_required ? "amber" : "kept"}>
+                        {c.zld_required ? "ZLD Req." : "CETP Ready"}
+                      </Pill>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Adversarial Agent Trace */}
+        <div className="bg-paper/35 px-5 py-5 sm:px-7">
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+              <Scale className="size-3.5 text-brand" aria-hidden /> Adversarial Agent Trace
+            </p>
+            <span className="text-[11px] text-muted">Strategist vs Critic · Verified Arbitrage Ledger</span>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-2xl border border-brand/20 bg-wash/45 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-brand">
+                <Sparkles className="size-3.5" aria-hidden /> Subsidy Strategist
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{card.strategist_claim}</p>
+            </div>
+            <div className="rounded-2xl border border-amber/25 bg-amber-soft/50 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-amber">
+                <ShieldAlert className="size-3.5" aria-hidden /> Logistics &amp; Compliance Critic
+              </p>
+              <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{card.critic_rebuttal}</p>
+            </div>
+          </div>
+
+          <div className="mt-3 rounded-2xl border border-kept/25 bg-kept-soft/45 p-4">
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-kept">
+              <CheckCircle2 className="size-3.5" aria-hidden /> Arbitrage Arbiter · Final Synthesis
+            </p>
+            <p className="mt-1.5 text-sm font-medium leading-relaxed text-ink">{card.final_synthesis}</p>
+          </div>
+
+          {card.debate_trace.length > 0 && (
+            <ol className="mt-4 divide-y divide-rule/60 rounded-2xl border border-rule/80 bg-card">
+              {card.debate_trace.map((step, idx) => (
+                <li key={`${step.agent}-${idx}`} className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-2.5 text-xs">
+                  <div className="min-w-0 flex-1">
+                    <span className="font-semibold text-ink">{step.agent}</span>
+                    <span className="mx-1.5 text-muted" aria-hidden>·</span>
+                    <span className="text-ink-2">{step.point}</span>
+                  </div>
+                  {typeof step.delta_cr === "number" && (
+                    <Mono
+                      className={cn(
+                        "tnum shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                        step.delta_cr >= 0 ? "bg-kept-soft text-kept" : "bg-broken-soft text-broken",
+                      )}
+                    >
+                      {step.delta_cr >= 0 ? "+" : "-"}₹ {Math.abs(step.delta_cr).toFixed(2)} Cr
+                    </Mono>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       </div>
     </MPFrame>

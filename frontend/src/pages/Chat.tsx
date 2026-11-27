@@ -2,9 +2,9 @@
 // from UDYOG-OS tools (udyogos/chat.py). The conversation stays in this browser tab. Before the first question, the
 // page renders the Hero, 5-step guided intake, and overview in components/home/.
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { CircleAlert, RotateCcw } from "lucide-react";
+import { ArrowRight, CircleAlert, Factory, Loader2, RotateCcw } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Card } from "../components/cards";
 import { Composer } from "../components/home/Composer";
 import { Welcome } from "../components/home/Welcome";
@@ -12,6 +12,7 @@ import "../components/home/home.css";
 import { useJSON, type Overview } from "../lib/api";
 import { cn } from "../lib/ui";
 import { applyEvent, cardOffice, emptyReply, loadConversation, readerLabel, saveConversation, streamReply, type Message, type Reply } from "../lib/chat";
+import { createWorkspace, parseProjectBriefFromTurn } from "../lib/os";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -63,7 +64,25 @@ function Question({ text, first }: { text: string; first: boolean }) {
   );
 }
 
-function Assistant({ reply, onAsk }: { reply: Reply; onAsk: (t: string) => void }) {
+function Assistant({ reply, userQuestion, onAsk }: { reply: Reply; userQuestion: string; onAsk: (t: string) => void }) {
+  const navigate = useNavigate();
+  const [savingOs, setSavingOs] = useState(false);
+  const [osError, setOsError] = useState<string | null>(null);
+
+  const openInOsDesk = async () => {
+    if (savingOs) return;
+    setSavingOs(true);
+    setOsError(null);
+    try {
+      const payload = parseProjectBriefFromTurn(userQuestion, reply);
+      const ws = await createWorkspace(payload);
+      navigate(`/os?ws=${encodeURIComponent(ws.id)}&analyze=1`);
+    } catch (err) {
+      setOsError(err instanceof Error ? err.message : "Could not save plant to OS Desk.");
+      setSavingOs(false);
+    }
+  };
+
   return (
     <div className="mt-6 sm:mt-8">
       {reply.parts.map((p, i) => {
@@ -86,6 +105,21 @@ function Assistant({ reply, onAsk }: { reply: Reply; onAsk: (t: string) => void 
         <p className="my-5 flex max-w-[40rem] items-start gap-3 border-l-2 border-broken py-0.5 pl-4 text-[15px] leading-relaxed text-broken" role="alert">
           <CircleAlert className="mt-[3px] size-4 shrink-0" aria-hidden />{reply.error}
         </p>
+      )}
+      {reply.done && !reply.error && (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={savingOs}
+            onClick={() => void openInOsDesk()}
+            className="group inline-flex items-center gap-2 rounded-full border border-rule bg-card px-4 py-1.5 text-xs font-semibold text-ink-2 shadow-[0_1px_2px_rgb(40_22_80/0.04)] transition-colors hover:border-brand/50 hover:bg-wash/50 hover:text-brand disabled:opacity-60"
+          >
+            {savingOs ? <Loader2 className="size-3.5 animate-spin text-brand" aria-hidden /> : <Factory className="size-3.5 text-brand" aria-hidden />}
+            {savingOs ? "Saving to OS Desk…" : "Open / Save in OS Desk"}
+            {!savingOs && <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />}
+          </button>
+          {osError && <span className="text-xs text-broken">{osError}</span>}
+        </div>
       )}
     </div>
   );
@@ -188,12 +222,16 @@ export default function Chat() {
     <div className="mx-auto max-w-[800px] px-4 sm:px-6">
       <h1 className="sr-only">Your conversation with UDYOG-OS</h1>
       <div className="pb-36 pt-8 sm:pb-40 sm:pt-16">
-        {messages.map((m, i) => (
-          <motion.div key={i} initial={reduce || i < restored.current ? false : { opacity: 0, y: 16, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.7, ease }}>
-            {m.role === "user" ? <Question text={m.text} first={i === 0} /> : <Assistant reply={m} onAsk={send} />}
-          </motion.div>
-        ))}
+        {messages.map((m, i) => {
+          const prev = i > 0 ? messages[i - 1] : undefined;
+          const userQuestion = prev?.role === "user" ? prev.text : "";
+          return (
+            <motion.div key={i} initial={reduce || i < restored.current ? false : { opacity: 0, y: 16, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              transition={{ duration: 0.7, ease }}>
+              {m.role === "user" ? <Question text={m.text} first={i === 0} /> : <Assistant reply={m} userQuestion={userQuestion} onAsk={send} />}
+            </motion.div>
+          );
+        })}
         <div ref={end} />
       </div>
       {/* The follow-up box floats over a fade of the page, the width of the reading column. */}
