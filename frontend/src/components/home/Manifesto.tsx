@@ -15,7 +15,7 @@ const TEXT: Piece[] = [
   { icon: Compass, tone: "bg-kept-soft text-kept" },
   "site intelligence, Lok Seva SLAs, verified local vendors, and bank-ready DPRs",
   { icon: ShieldCheck, tone: "bg-wash text-brand" },
-  "in one fast, private workspace that keeps no record of your plans.",
+  "in one persistent OS—from site arbitrage and CAF packets to Day-2 Tally & TReDS ops.",
   { icon: LockKeyhole, tone: "bg-pop-soft text-[#9a5b00]" },
 ];
 

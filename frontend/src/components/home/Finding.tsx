@@ -23,10 +23,11 @@ function Stat({ value, suffix, label, children }: { value: number; suffix?: stri
   );
 }
 
-export function Finding({ overview: _overview }: { overview?: Overview | null }) {
+export function Finding({ overview }: { overview?: Overview | null }) {
   const reduce = useReducedMotion();
   const grid = useRef<HTMLDivElement>(null);
   const shown = useInView(grid, { once: true, margin: "-15% 0px" });
+  const toolCount = overview?.totals?.tools ?? 14;
 
   return (
     <section className="mx-auto max-w-[1280px] px-5 py-24 sm:px-8 sm:py-36" aria-labelledby="finding-title">
@@ -66,7 +67,7 @@ export function Finding({ overview: _overview }: { overview?: Overview | null })
 
       <div className="mt-20 grid gap-10 sm:grid-cols-2 sm:gap-8 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
         <Stat value={6000} label="₹" suffix="+ Cr">Active Madhya Pradesh capital, interest, power, and employment subsidy schemes tracked in UDYOG-OS.</Stat>
-        <Stat value={13} label="" suffix="workflows">End-to-end modules from land selection and Lok Seva clearances to bank-ready DPRs.</Stat>
+        <Stat value={toolCount} label="" suffix="workflows">End-to-end modules from land arbitrage and CAF ZIPs to RFQ parsing and bankable DPRs.</Stat>
       </div>
       <div className="mt-14 flex flex-wrap gap-3">
         <Link to="/zones" className="group inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-paper transition hover:bg-brand">

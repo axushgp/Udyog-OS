@@ -280,7 +280,7 @@ export default function Method() {
                 <p>
                   Ad-hoc chat turns on the Ask page stay scoped to your browser tab&apos;s <Mono>sessionStorage</Mono>. When you save
                   a plant or open <Link className="font-semibold text-brand underline underline-offset-4" to="/os">OS Desk</Link>,
-                  workspaces, compliance checklists, RFQ quotes, and shop-floor logs persist cleanly in <Mono>Supabase PostgreSQL</Mono>
+                  workspaces, compliance checklists, RFQ quotes, and shop-floor logs persist cleanly in <Mono>Supabase PostgreSQL</Mono>{" "}
                   (with automatic local <Mono>SQLite</Mono> fallback offline).
                 </p>
                 <p>
