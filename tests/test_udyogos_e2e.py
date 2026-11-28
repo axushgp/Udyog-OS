@@ -303,3 +303,60 @@ def test_phase8_os_workspace_and_execution_apis(tmp_path: Path, monkeypatch) -> 
     r_del = client.delete(f"/api/workspaces/{ws_id}")
     assert r_del.status_code == 200
     assert r_del.json()["deleted"] is True
+
+
+def test_supabase_postgrest_dual_backend_adapter(monkeypatch) -> None:
+    """Verify db.py routes cleanly through Supabase PostgREST HTTPS transport when configured."""
+    from udyogos import db
+
+    monkeypatch.delenv("UDYOGOS_DB_PATH", raising=False)
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_test_key")
+    assert db.is_supabase_configured() is True
+    assert db.db_backend() == "supabase"
+
+    seen_calls: list[tuple[str, str, str]] = []
+
+    def fake_sb(method: str, table: str, *, query: str = "", body=None, prefer: str = "return=representation"):
+        seen_calls.append((method, table, query))
+        if method == "GET" and table == "workspaces" and "limit=1" in query:
+            return [{"id": "ws-pharma-pithampur"}]
+        if method == "GET" and table == "workspaces":
+            return [{
+                "id": "ws-pharma-pithampur",
+                "name": "Malwa Pharma Packaging Unit",
+                "sector": "Pharmaceuticals",
+                "district": "Dhar",
+                "zone_id": "pithampur-pharma-sez",
+                "acres": 5.0,
+                "capex_cr": 20.0,
+                "workers": 150,
+                "raw_material_origin": "Ankleshwar",
+                "customer_region": "JNPT Mumbai",
+                "plant_type": "Packaging",
+                "nic_code": "21002",
+                "cpcb_category": "Orange",
+                "status": "Active",
+                "snapshot": {"analyzed": True},
+                "created_at": "2026-11-28T00:00:00Z",
+                "updated_at": "2026-11-28T00:00:00Z",
+            }]
+        if method == "GET":
+            return []
+        if method == "PATCH" and table == "compliance_tasks":
+            return [{"id": "t1", "workspace_id": "ws-pharma-pithampur", "done": True, "notes": "Done"}]
+        return [body] if isinstance(body, dict) else []
+
+    monkeypatch.setattr(db, "_sb_request", fake_sb)
+    monkeypatch.setattr(db, "_SUPABASE_SEEDED_URL", None)
+
+    wss = db.list_workspaces()
+    assert len(wss) == 1
+    assert wss[0]["snapshot"] == {"analyzed": True}
+
+    ws = db.get_workspace("ws-pharma-pithampur")
+    assert ws is not None and ws["compliance_tasks"] == []
+
+    task = db.toggle_compliance_task("ws-pharma-pithampur", "t1", True, "Done")
+    assert task is not None and task["done"] is True
+    assert any(m == "PATCH" and t == "compliance_tasks" for m, t, _ in seen_calls)

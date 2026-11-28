@@ -356,6 +356,8 @@ def health() -> dict[str, Any]:
         "llm_configured": llm.is_llm_configured(),
         "llm_model": llm.configured_model(),
         "tavily_configured": is_tavily_configured(),
+        "db_backend": db.db_backend(),
+        "supabase_configured": db.is_supabase_configured(),
     }
 
 
@@ -441,8 +443,7 @@ def get_workspace_endpoint(ws_id: str) -> dict[str, Any]:
 @app.delete("/api/workspaces/{ws_id}")
 def delete_workspace_endpoint(ws_id: str) -> dict[str, Any]:
     _require_workspace(ws_id)
-    with db.get_conn() as conn:
-        conn.execute("DELETE FROM workspaces WHERE id = ?", (ws_id,))
+    db.delete_workspace(ws_id)
     return {"deleted": True, "id": ws_id}
 
 
@@ -450,10 +451,7 @@ def _apply_run_overrides(ws_id: str, overrides: WorkspaceRunOverrides | None) ->
     if overrides:
         patch = {k: v for k, v in overrides.model_dump().items() if v is not None and (not isinstance(v, str) or v.strip())}
         if patch:
-            set_sql = ", ".join(f"{k} = ?" for k in patch)
-            vals = list(patch.values()) + [datetime.now(timezone.utc).replace(microsecond=0).isoformat(), ws_id]
-            with db.get_conn() as conn:
-                conn.execute(f"UPDATE workspaces SET {set_sql}, updated_at = ? WHERE id = ?", vals)
+            db.update_workspace_fields(ws_id, patch)
     ws = _require_workspace(ws_id)
     return _run_workspace_analysis(ws)
 
@@ -532,10 +530,9 @@ def patch_rfq_entry(rfq_id: str, payload: RFQPatchRequest) -> dict[str, Any]:
 def parse_quote_endpoint(payload: ParseQuoteRequest) -> dict[str, Any]:
     v_name = payload.vendor_name
     if payload.rfq_id and not v_name:
-        with db.get_conn() as conn:
-            row = conn.execute("SELECT vendor_name FROM rfq_entries WHERE id = ?", (payload.rfq_id,)).fetchone()
-            if row:
-                v_name = str(row["vendor_name"] or "")
+        row = db.get_rfq_entry(payload.rfq_id)
+        if row:
+            v_name = str(row.get("vendor_name") or "")
     parsed = procurement_agent.parse_vendor_quote(
         quote_text=payload.quote_text,
         vendor_name=v_name,

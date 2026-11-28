@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { Building2, Cpu, EyeOff, FileSpreadsheet, Globe, Landmark, Layers, ShieldCheck, Sparkles, type LucideIcon } from "lucide-react";
+import { Building2, Cpu, Database, FileSpreadsheet, Globe, Landmark, Layers, Mic, Scale, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { CountUp, Mono, Reveal } from "../components/bits";
@@ -13,49 +13,49 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 const SECTIONS = [
   ["data", "MP ground truth"],
   ["agents", "Specialist agents"],
-  ["tools", "13 operational workflows"],
-  ["privacy", "Session privacy"],
+  ["tools", "14 operational workflows"],
+  ["persistence", "Supabase & OS state"],
   ["api", "JSON API & deployment"],
 ] as const;
 
 const AGENT_LAYERS: { id: string; label: string; icon: LucideIcon; what: string; detail: string }[] = [
   {
     id: "mp_toml",
-    label: "MP Policy & Zone Store",
+    label: "MP Policy, NIC-2008 & Zone Store",
     icon: Landmark,
-    what: "Curated TOML datasets loaded into memory at startup: 8 MPIDC zones, MPIPP 2023–28 slabs, 12 Lok Seva clearances, nodal offices, vendors & clusters.",
+    what: "9 curated TOML datasets loaded into RAM at startup: 8 MPIDC zones + adjacent villages, MPIPP 2023–28 slabs, NIC-2008/CPCB Pollution Index, 12 approvals, nodal officers & calibrated vendors.",
     detail: "data/mp/*.toml",
   },
   {
     id: "orchestrator",
     label: "Groq / Mistral Orchestrator",
     icon: Cpu,
-    what: "Streaming OpenAI-compatible tool-calling loop with automatic provider failover and deterministic fallback when offline.",
-    detail: "udyogos/chat.py",
+    what: "Streaming OpenAI-compatible 10-step ReAct loop with multi-model failover, deterministic fallback, and Groq Whisper Hinglish audio transcription.",
+    detail: "chat.py + voice.py",
   },
   {
-    id: "dignitary_agent",
-    label: "Dignitary Intelligence Sub-Agent",
-    icon: Sparkles,
-    what: "Combines curated MP Vidhan Sabha & ministerial profiles with parallel Tavily web news (8s timeout + static fallback) to rank Bhoomi Pujan invitees.",
-    detail: "dignitary_agent.py",
+    id: "arbitrage_dignitary",
+    label: "Arbitrage & Dignitary Sub-Agents",
+    icon: Scale,
+    what: "Strategist vs. OSRM Freight/ZLD Critic compares top 3 MP districts on 5-year Net NPV, alongside 8s parallel Tavily web enrichment for Bhoomi Pujan protocol.",
+    detail: "arbitrage + dignitary",
   },
   {
-    id: "dpr_agent",
-    label: "DPR Financial & PDF Engine",
+    id: "execution_ops",
+    label: "CAF ZIP, Procurement & Day-2 Ops",
     icon: FileSpreadsheet,
-    what: "Pure-Python 5-year financial model (IRR, DSCR, BEP, payback) compiling downloadable bank-ready PDFs via WeasyPrint / FPDF2.",
-    detail: "dpr_agent.py",
+    what: "Compiles 4-PDF submission bundles (.zip), parses vendor quotes, exports TallyPrime <ENVELOPE> XML, simulates TReDS cashflow, and builds 5-year DPR PDFs.",
+    detail: "packet + ops + dpr",
   },
 ];
 
 const WORKFLOW_GROUPS: { title: string; items: string[] }[] = [
   {
-    title: "Site, Logistics & Ecosystem",
-    items: ["assess_site", "run_cluster_synergy_check", "run_supply_chain_gravity", "run_warehouse_yield_model"],
+    title: "Site, Arbitrage & Logistics",
+    items: ["assess_site", "run_site_arbitrage_debate", "run_cluster_synergy_check", "run_supply_chain_gravity", "run_warehouse_yield_model"],
   },
   {
-    title: "Subsidies, Clearances & Compliance",
+    title: "Subsidies, NIC-2008 & Clearances",
     items: ["calculate_subsidies", "get_clearance_pipeline", "run_pollution_check", "get_2036_readiness_score"],
   },
   {
@@ -80,10 +80,10 @@ const prose = "max-w-[66ch] text-[1.05rem] leading-[1.7] text-ink-2";
 function PipelineDiagram({ zoneCount, toolCount }: { zoneCount: number; toolCount: number }) {
   const reduce = useReducedMotion();
   const cards = [
-    { step: "01", title: "Static MP Truth", sub: `${zoneCount} zones · MPIPP · Lok Seva` },
-    { step: "02", title: "Orchestrator LLM", sub: "Groq primary + Mistral failover" },
-    { step: "03", title: `${toolCount} Tool Engines`, sub: "DAGs, ZLD, Yield, Vendors" },
-    { step: "04", title: "Sub-Agents", sub: "Dignitary Intel + DPR PDF" },
+    { step: "01", title: "9 MP TOML Datasets", sub: `${zoneCount} zones · NIC-2008 · MPIPP` },
+    { step: "02", title: "Orchestrator + Voice", sub: "Groq LLM/Whisper + OSRM" },
+    { step: "03", title: `${toolCount} Tool Engines`, sub: "Arbitrage, ZLD, Yield, Vendors" },
+    { step: "04", title: "OS Desk & Persistence", sub: "CAF .zip · Tally · Supabase" },
   ];
   return (
     <figure className="surface overflow-hidden rounded-[var(--radius-panel)] bg-[radial-gradient(120%_80%_at_0%_0%,var(--color-wash),transparent_60%)] p-6 sm:p-10">
@@ -139,7 +139,7 @@ export default function Method() {
   }, [hash]);
   const active = useActiveSection(true);
 
-  const totals = overview?.totals ?? { zones: 8, districts: 5, tools: 13, clearances: 12, vendors: 13 };
+  const totals = overview?.totals ?? { zones: 8, districts: 5, tools: 14, clearances: 12, vendors: 13 };
 
   return (
     <main>
@@ -249,9 +249,9 @@ export default function Method() {
             </div>
           </Section>
 
-          <Section id="tools" title="13 operational workflows">
+          <Section id="tools" title="14 operational workflows">
             <p className={prose}>
-              All 13 tools share a unified `(card_dict, summary_dict)` contract across the Python backend and React card renderer:
+              All 14 tools share a unified `(card_dict, summary_dict)` contract across the Python backend and React card renderer:
             </p>
             <div className="mt-8 grid gap-4 md:grid-cols-3">
               {WORKFLOW_GROUPS.map((grp) => (
@@ -271,19 +271,26 @@ export default function Method() {
             </div>
           </Section>
 
-          <Section id="privacy" title="Session privacy">
+          <Section id="persistence" title="Supabase & OS state">
             <div className="flex max-w-3xl gap-5 rounded-[1.5rem] bg-wash p-6">
               <span className="grid size-11 shrink-0 place-items-center rounded-full bg-card text-brand">
-                <EyeOff className="size-5" aria-hidden />
+                <Database className="size-5" aria-hidden />
               </span>
               <div className="space-y-3 text-[1.02rem] leading-relaxed text-ink-2">
                 <p>
-                  UDYOG-OS stores your conversation history in your browser tab&apos;s <Mono>sessionStorage</Mono>. Your capex plans,
-                  land shortlists, and vendor comparisons are never logged in a server-side database.
+                  Ad-hoc chat turns on the Ask page stay scoped to your browser tab&apos;s <Mono>sessionStorage</Mono>. When you save
+                  a plant or open <Link className="font-semibold text-brand underline underline-offset-4" to="/os">OS Desk</Link>,
+                  workspaces, compliance checklists, RFQ quotes, and shop-floor logs persist cleanly in <Mono>Supabase PostgreSQL</Mono>
+                  (with automatic local <Mono>SQLite</Mono> fallback offline).
                 </p>
                 <p>
-                  When generating a Detailed Project Report (DPR), financial calculations run in pure Python and output a temporary
-                  downloadable PDF/HTML artifact tied only to your session ID.
+                  Exported 4-PDF regulatory bundles (<Mono>.zip</Mono>), TallyPrime <Mono>&lt;ENVELOPE&gt;</Mono> XML masters, and
+                  Detailed Project Report (DPR) PDFs are compiled on demand from your verified workspace record—and DPI/government
+                  connectors clearly expose export-ready schemas rather than simulating live government portal credentials.
+                </p>
+                <p className="flex items-center gap-2 text-xs text-muted">
+                  <Mic className="size-3.5 text-brand" aria-hidden />
+                  Voice recordings sent via the Hinglish microphone are transcribed statelessly via Groq Whisper and never retained as raw audio files.
                 </p>
               </div>
             </div>
@@ -292,12 +299,15 @@ export default function Method() {
           <Section id="api" title="JSON API & deployment">
             <p className={prose}>
               Served from a single FastAPI + Vite application (<Mono>udyogos.web:app</Mono>), exposing structured JSON endpoints for
-              zones, live overview metrics, streaming chat, and PDF DPR downloads.
+              workspaces, arbitrage debates, procurement/quotes, regulatory ZIP packets, Tally XML, voice extraction, streaming chat, and DPR PDFs.
             </p>
             <div className="mt-6 flex flex-wrap gap-3 text-sm">
               <a className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 font-semibold text-paper transition hover:brightness-110" href={apiUrl("/api/docs")}>
                 <Globe className="size-4" aria-hidden /> OpenAPI Docs
               </a>
+              <Link className="inline-flex items-center rounded-full border border-rule bg-card px-5 py-2.5 font-semibold text-ink transition hover:border-brand" to="/os">
+                Open OS Desk
+              </Link>
               <Link className="inline-flex items-center rounded-full border border-rule bg-card px-5 py-2.5 font-semibold text-ink transition hover:border-brand" to="/zones">
                 Explore MP Zones
               </Link>

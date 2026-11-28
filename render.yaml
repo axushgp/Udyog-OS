@@ -19,5 +19,9 @@ services:
         value: qwen/qwen3.8-27b,openai/gpt-oss-20b
       - key: TAVILY_API_KEY
         sync: false
+      - key: SUPABASE_URL
+        value: https://tmdpmoqxhhqgaojnoddc.supabase.co
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: UDYOGOS_CORS
         value: "*"
