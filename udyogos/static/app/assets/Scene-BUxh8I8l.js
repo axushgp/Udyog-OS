@@ -1,4 +1,4 @@
-var j=Object.defineProperty;var W=(h,e,s)=>e in h?j(h,e,{enumerable:!0,configurable:!0,writable:!0,value:s}):h[e]=s;var l=(h,e,s)=>W(h,typeof e!="symbol"?e+"":e,s);import{r as v,j as g}from"./react-DJ-sRkkK.js";import{j as $}from"./index-Cnb0_01u.js";import"./router-BLykqLDy.js";import"./motion-DjTqM2dJ.js";const A=16,S=16,U=`#version 300 es
+var j=Object.defineProperty;var W=(h,e,s)=>e in h?j(h,e,{enumerable:!0,configurable:!0,writable:!0,value:s}):h[e]=s;var l=(h,e,s)=>W(h,typeof e!="symbol"?e+"":e,s);import{r as v,j as g}from"./react-C2wNsjSf.js";import{j as $}from"./index-DLhhPzla.js";import"./router-Dsmlkkvl.js";import"./motion-CZN3WVpM.js";const A=16,S=16,U=`#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2. - 1., 0., 1.);

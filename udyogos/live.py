@@ -39,10 +39,16 @@ def _normalize_query(query: str) -> str:
     return re.sub(r"\s+", " ", query or "").strip()[:300]
 
 
-def _cache_path(query: str, max_results: int, search_depth: str) -> Path:
+def _cache_path(
+    query: str,
+    max_results: int,
+    search_depth: str,
+    include_domains: list[str] | tuple[str, ...] | None = None,
+) -> Path:
+    norm_domains = sorted({str(d).strip().lower() for d in (include_domains or []) if str(d).strip()})
     key = hashlib.sha256(
         json.dumps(
-            {"q": query.lower(), "max": max_results, "depth": search_depth},
+            {"q": query.lower(), "max": max_results, "depth": search_depth, "domains": norm_domains},
             sort_keys=True,
         ).encode("utf-8")
     ).hexdigest()[:24]
@@ -89,6 +95,7 @@ def search_tavily(
     max_results: int = MAX_RESULTS_DEFAULT,
     search_depth: str = "basic",
     timeout: int = TIMEOUT_S,
+    include_domains: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Run a Tavily web search with 1-hour on-disk cache and 8s timeout.
 
@@ -98,7 +105,8 @@ def search_tavily(
     if not norm_q:
         return {"query": "", "results": [], "cached": False, "available": True}
 
-    cache_file = _cache_path(norm_q, max_results, search_depth)
+    norm_domains = [str(d).strip().lower() for d in (include_domains or []) if str(d).strip()]
+    cache_file = _cache_path(norm_q, max_results, search_depth, norm_domains)
     if (cached := _read_cache(cache_file)) is not None:
         return {**cached, "cached": True, "available": True}
 
@@ -108,7 +116,7 @@ def search_tavily(
 
     _prune_stale_cache()
 
-    body = {
+    body: dict[str, Any] = {
         "api_key": api_key,
         "query": norm_q,
         "search_depth": search_depth,
@@ -116,6 +124,8 @@ def search_tavily(
         "include_answer": False,
         "include_raw_content": False,
     }
+    if norm_domains:
+        body["include_domains"] = norm_domains
     req = urllib.request.Request(
         TAVILY_ENDPOINT,
         data=json.dumps(body).encode("utf-8"),
@@ -158,6 +168,7 @@ def safe_search_tavily(
     max_results: int = MAX_RESULTS_DEFAULT,
     search_depth: str = "basic",
     timeout: int = TIMEOUT_S,
+    include_domains: list[str] | tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Never-raising wrapper around search_tavily for graceful static-only fallback."""
     try:
@@ -166,6 +177,7 @@ def safe_search_tavily(
             max_results=max_results,
             search_depth=search_depth,
             timeout=timeout,
+            include_domains=include_domains,
         )
     except LiveUnavailable as exc:
         return {

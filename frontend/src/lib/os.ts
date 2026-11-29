@@ -18,6 +18,214 @@ import type {
 
 export type ArbitrageDebateData = ArbitrageDebateCard;
 
+export interface CapitalProfile {
+  project_type: "greenfield" | "expansion";
+  promoter_category: string;
+  vintage_years: number;
+  udyam_pre_capex: boolean;
+  rural_location: boolean;
+  land_cr: number;
+  civil_cr: number;
+  plant_machinery_cr: number;
+  etp_solar_cr: number;
+  preop_idc_cr: number;
+  debt_ratio_pct: number;
+  interest_rate_pct: number;
+  loan_tenure_years: number;
+  moratorium_months: number;
+  collateral_cr: number;
+  use_cgtmse: boolean;
+  ebitda_margin_pct: number;
+  asset_turnover_x: number;
+  receivable_days: number;
+  inventory_days: number;
+  payable_days: number;
+  treds_carveout_pct: number;
+  cc_rate_pct: number;
+  treds_rate_pct: number;
+  investor_equity_share_pct: number;
+  exit_ebitda_multiple: number;
+  anchor_rfq_quotes: boolean;
+  report_mode: "debt" | "investor";
+  zone_land_benchmark_cr?: number;
+  zone_cetp_connected?: boolean;
+}
+
+export interface CostOfProjectData {
+  land_cr: number;
+  civil_cr: number;
+  plant_machinery_cr: number;
+  etp_solar_cr: number;
+  preop_idc_cr: number;
+  wc_margin_cr: number;
+  fixed_capex_cr: number;
+  total_project_cost_cr: number;
+  efci_eligible_cr: number;
+  civil_cap_pct_of_pm: number;
+  building_over_cap_cr: number;
+  est_capital_gst_itc_cr: number;
+  verification: {
+    rfq_quoted_cr: number;
+    indicative_benchmark_cr: number;
+    quoted_pct: number;
+    quoted_count: number;
+    land_anchored_to_mpidc: boolean;
+    quoted_items: Array<{
+      id: string;
+      vendor_name: string;
+      category: string;
+      bucket: string;
+      base_cr: number;
+      gst_pct: number;
+      status: string;
+    }>;
+  };
+}
+
+export interface MeansOfFinanceData {
+  total_cost_cr: number;
+  term_loan_cr: number;
+  promoter_equity_cr: number;
+  debt_equity_ratio: string;
+  moratorium_months: number;
+  loan_tenure_years: number;
+  interest_rate_pct: number;
+  post_cod_state_subsidy_cr: number;
+  note: string;
+}
+
+export interface SchemeMatchItem {
+  id: string;
+  name: string;
+  authority: string;
+  kind: string;
+  status: "eligible" | "conditional" | "not_applicable";
+  estimated_benefit: string;
+  estimated_amount_cr: number | null;
+  reasons: string[];
+  portal_url: string;
+  source_ref: string;
+  trust_tier: string;
+}
+
+export interface SchemeMatchesData {
+  as_of: string;
+  msme_classification: {
+    msme_class: string;
+    gazette_ref: string;
+    plant_machinery_cr: number;
+    projected_turnover_cr: number;
+    is_msme: boolean;
+  };
+  cgtmse: {
+    eligible: boolean;
+    covered_loan_cr: number;
+    guarantee_pct: number;
+    agf_pct: number;
+    annual_fee_cr: number;
+    mode: string;
+  };
+  eligible_count: number;
+  eligible_schemes: SchemeMatchItem[];
+  all_schemes: SchemeMatchItem[];
+}
+
+export interface CMA7YrRow {
+  year: string;
+  utilization_pct: number;
+  revenue_cr: number;
+  ebitda_cr: number;
+  depreciation_cr: number;
+  tl_interest_cr: number;
+  cc_and_agf_cr: number;
+  tax_cr: number;
+  pat_cr: number;
+  subsidy_inflow_cr: number;
+  principal_repaid_cr: number;
+  closing_debt_cr: number;
+  cc_limit_cr: number;
+  operating_cash_flow_cr: number;
+  dscr: number;
+  current_ratio: number;
+  tol_tnw: number;
+  facr: number;
+  bep_pct: number;
+}
+
+export interface CMAModelData {
+  form_1_limits: {
+    term_loan_cr: number;
+    working_capital_cc_cr: number;
+    total_fund_based_cr: number;
+    wc_assessment_method: string;
+    promoter_nwc_margin_cr: number;
+    treds_cash_freed_cr: number;
+    treds_annual_savings_lakhs: number;
+  };
+  form_2_operating_7yr: CMA7YrRow[];
+  covenants: {
+    avg_dscr: number;
+    min_dscr: number;
+    current_ratio_y1: number;
+    tol_tnw_y1: number;
+    facr_y1: number;
+    avg_bep_pct: number;
+    bank_irr_pct: number;
+    equity_irr_pct: number;
+    peak_cc_limit_cr: number;
+    peak_nwc_cr: number;
+    wc_method: string;
+  };
+  stress_matrix: Array<{
+    scenario: string;
+    avg_dscr: number;
+    min_dscr: number;
+    bank_irr_pct: number;
+    verdict: string;
+  }>;
+  red_flags: Array<{
+    severity: string;
+    code: string;
+    title: string;
+    fix: string;
+  }>;
+  credit_ready: boolean;
+}
+
+export interface InvestorProspectusData {
+  total_project_cost_cr: number;
+  promoter_equity_cr: number;
+  investor_equity_cr: number;
+  investor_dilution_pct: number;
+  debt_cr: number;
+  state_central_subsidy_cr: number;
+  equity_irr_pct: number;
+  exit_ebitda_multiple_assumption: number;
+  roce_yr3_pct: number;
+  payback_years: number;
+  revenue_per_worker_lakhs_yr3: number;
+  use_of_funds: Array<{ bucket: string; amount_cr: number; pct: number }>;
+  moats_and_risks: string[];
+}
+
+export interface LiveSchemeCircular {
+  title: string;
+  url: string;
+  snippet: string;
+  source: string;
+  published_date: string;
+  trust_tier: string;
+  quarantined: boolean;
+}
+
+export interface LiveSchemeDiscoveryResult {
+  sector: string;
+  district: string;
+  live_enabled: boolean;
+  quarantine_note: string;
+  circulars: LiveSchemeCircular[];
+}
+
 export interface WorkspaceSnapshot {
   arbitrage_debate?: ArbitrageDebateData;
   arbitrage?: ArbitrageDebateData;
@@ -32,6 +240,13 @@ export interface WorkspaceSnapshot {
   dpr_ready?: DPRReadyCard;
   future_readiness?: FutureReadinessCard;
   custom_blueprint?: CustomBlueprintState;
+  capital_profile?: CapitalProfile;
+  cost_of_project?: CostOfProjectData;
+  means_of_finance?: MeansOfFinanceData;
+  scheme_matches?: SchemeMatchesData;
+  cma_model?: CMAModelData;
+  investor_prospectus?: InvestorProspectusData;
+  live_scheme_circulars?: LiveSchemeDiscoveryResult;
   packet_files?: string[];
   analyzed_at?: string;
   [key: string]: unknown;
@@ -456,8 +671,38 @@ export async function runArbitrage(payload: ArbitragePayload): Promise<Arbitrage
 
 export const packetZipUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/packet.zip`);
 export const briefPdfUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/brief.pdf`);
+export const prospectusPdfUrl = (id: string, mode: "investor" | "debt" = "investor"): string =>
+  apiUrl(`/api/workspaces/${encodeURIComponent(id)}/prospectus.pdf?mode=${encodeURIComponent(mode)}`);
+export const cmaCsvUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/cma.csv`);
 export const workspaceQrUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/qr.svg`);
-export const shareDossierPath = (id: string): string => `/share/${encodeURIComponent(id)}`;
+export const shareDossierPath = (id: string, mode?: "debt" | "investor"): string =>
+  mode ? `/share/${encodeURIComponent(id)}?mode=${mode}` : `/share/${encodeURIComponent(id)}`;
+
+export async function updateWorkspaceCapital(
+  id: string,
+  payload: Partial<CapitalProfile>,
+): Promise<WorkspaceDetail> {
+  const raw = await requestJSON<{ workspace: WorkspaceDetail } | WorkspaceDetail>(
+    `/api/workspaces/${encodeURIComponent(id)}/capital`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+  );
+  return normalizeDetail(raw);
+}
+
+export async function discoverWorkspaceSchemes(
+  id: string,
+  opts?: { sector?: string; district?: string },
+): Promise<LiveSchemeDiscoveryResult> {
+  return requestJSON<LiveSchemeDiscoveryResult>(`/api/workspaces/${encodeURIComponent(id)}/schemes/discover`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(opts ?? {}),
+  });
+}
 
 export async function fetchDpiSchemas(id: string): Promise<DPISchemasResult> {
   const raw = await requestJSON<DPISchemasResult>(`/api/workspaces/${encodeURIComponent(id)}/dpi-schemas`);

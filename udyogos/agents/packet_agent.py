@@ -19,7 +19,7 @@ from ..data_loader import get_mp_data
 from ..impact import build_impact_receipt
 from ..paths import get_dpr_dir
 from ..qr import generate_qr_matrix
-from . import arbitrage_agent, dpr_agent
+from . import arbitrage_agent, dpr_agent, finance_agent
 
 SQM_PER_ACRE: Final = 4046.86
 
@@ -51,6 +51,17 @@ def sanitize_pdf_text(text: Any) -> str:
     for src, dst in _PDF_CHAR_MAP.items():
         raw = raw.replace(src, dst)
     return raw.encode("latin-1", "ignore").decode("latin-1")
+
+
+def _truncate_words(text: Any, max_len: int) -> str:
+    """Truncate cleanly at a word boundary without chopping words mid-token."""
+    s = sanitize_pdf_text(text).strip()
+    if len(s) <= max_len:
+        return s
+    cut = s[: max(1, max_len - 3)].rsplit(" ", 1)[0].rstrip(" ,(-")
+    if len(cut) < max(6, max_len // 3):
+        cut = s[: max(1, max_len - 3)].rstrip()
+    return f"{cut}..."
 
 
 def _resolve_workspace_context(ws: dict[str, Any]) -> dict[str, Any]:
@@ -164,17 +175,59 @@ def _new_pdf(title: str, subtitle: str) -> FPDF:
     return pdf
 
 
-def _write_kv_table(pdf: FPDF, rows: list[tuple[str, str]], label_w: float = 64.0) -> None:
+def _wrap_text_lines(pdf: FPDF, text: str, max_w: float) -> list[str]:
+    words = sanitize_pdf_text(text).split()
+    if not words:
+        return [""]
+    lines: list[str] = []
+    cur = words[0]
+    for w in words[1:]:
+        cand = f"{cur} {w}"
+        if pdf.get_string_width(cand) <= max_w:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    lines.append(cur)
+    return lines
+
+
+def _write_kv_table(
+    pdf: FPDF,
+    rows: list[tuple[str, str]],
+    label_w: float = 64.0,
+    row_h: float = 6.2,
+    font_size: float = 8.8,
+) -> None:
     val_w = max(pdf.epw - label_w, 60.0)
+    line_h = 4.2
     for key, val in rows:
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("Helvetica", "B", 9.5)
+        pdf.set_font("Helvetica", "", font_size)
+        val_lines = _wrap_text_lines(pdf, str(val), val_w - 3.6)
+        cell_h = max(row_h, len(val_lines) * line_h + 2.0)
+        if pdf.get_y() + cell_h > pdf.page_break_trigger:
+            pdf.add_page()
+        x0 = pdf.l_margin
+        y0 = pdf.get_y()
+
         pdf.set_fill_color(241, 245, 249)
+        pdf.set_draw_color(180, 190, 205)
+        pdf.rect(x0, y0, label_w, cell_h, style="DF")
+        pdf.rect(x0 + label_w, y0, val_w, cell_h, style="D")
+
+        pdf.set_xy(x0 + 1.8, y0 + 1.1)
+        pdf.set_font("Helvetica", "B", font_size)
         pdf.set_text_color(30, 41, 59)
-        pdf.cell(label_w, 7, sanitize_pdf_text(key)[:40], border=1, fill=True)
-        pdf.set_font("Helvetica", "", 9.5)
+        pdf.cell(label_w - 3.6, line_h, sanitize_pdf_text(key)[:44])
+
+        pdf.set_font("Helvetica", "", font_size)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(val_w, 7, sanitize_pdf_text(val)[:82], border=1, new_x="LMARGIN", new_y="NEXT")
+        for idx, line in enumerate(val_lines):
+            pdf.set_xy(x0 + label_w + 1.8, y0 + 1.1 + idx * line_h)
+            pdf.cell(val_w - 3.6, line_h, line)
+
+        pdf.set_draw_color(0, 0, 0)
+        pdf.set_xy(x0, y0 + cell_h)
 
 
 def _section_heading(pdf: FPDF, heading: str) -> None:
@@ -328,8 +381,10 @@ def _render_mpidc_letter_pdf(ctx: dict[str, Any]) -> bytes:
     return bytes(pdf.output())
 
 
-def _render_dpr_pdf_bytes(ctx: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
+def _render_dpr_pdf_bytes(ctx: dict[str, Any], ws: dict[str, Any] | None = None) -> tuple[bytes, dict[str, Any]]:
     session_id = f"pkt-{ctx['ws_id']}"
+    cma_pkg = finance_agent.compute_cma_and_prospectus(ws) if ws is not None else None
+    cost = cma_pkg["cost_of_project"] if cma_pkg else {}
     card, summary = dpr_agent.compile_dpr_report(
         {
             "session_id": session_id,
@@ -337,7 +392,13 @@ def _render_dpr_pdf_bytes(ctx: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
             "location": sanitize_pdf_text(f"{ctx['zone_name']}, {ctx['district']}, MP"),
             "sector": sanitize_pdf_text(ctx["sector"]),
             "capex_cr": ctx["capex_cr"],
+            "land_cost_cr": float(cost.get("land_cr") or 0.0),
             "total_incentive_cr": ctx["total_incentive_cr"],
+            "cma_package": cma_pkg,
+            "site_summary": {"zone_name": ctx["zone_name"]},
+            "pollution_summary": {"cpcb_category": ctx["cpcb_category"], "pollution_index": ctx["pollution_index"]},
+            "clearance_summary": (ws.get("snapshot") or {}).get("clearance_pipeline") or {} if ws is not None else {},
+            "supply_summary": ctx["supply_chain"],
             "notes": sanitize_pdf_text(
                 f"NIC-2008 {ctx['nic_code']} | CPCB {ctx['cpcb_category']} | "
                 f"Land: {ctx['acres']:.2f} acres | Jobs: {ctx['workers']}."
@@ -354,6 +415,7 @@ def _render_dpr_pdf_bytes(ctx: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
     fin = dpr_agent.compute_financial_model(
         {
             "capex_cr": ctx["capex_cr"],
+            "land_cost_cr": float(cost.get("land_cr") or 0.0),
             "total_incentive_cr": ctx["total_incentive_cr"],
         }
     )
@@ -365,7 +427,7 @@ def _render_dpr_pdf_bytes(ctx: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
         sanitize_pdf_text(f"{ctx['zone_name']}, {ctx['district']}, MP"),
         sanitize_pdf_text(ctx["sector"]),
         fin,
-        {"notes": "Generated via UDYOG-OS regulatory packet builder."},
+        {"notes": "Generated via UDYOG-OS regulatory packet builder.", "cma_package": cma_pkg},
     )
     return fallback_path.read_bytes(), summary
 
@@ -377,7 +439,7 @@ def build_regulatory_zip(ws: dict[str, Any]) -> bytes:
     caf_bytes = _render_caf_pdf(ctx)
     mppcb_bytes = _render_mppcb_pdf(ctx)
     letter_bytes = _render_mpidc_letter_pdf(ctx)
-    dpr_bytes, dpr_summary = _render_dpr_pdf_bytes(ctx)
+    dpr_bytes, dpr_summary = _render_dpr_pdf_bytes(ctx, ws)
 
     manifest = {
         "workspace_id": ctx["ws_id"],
@@ -427,15 +489,10 @@ def build_dpi_schemas(ws: dict[str, Any]) -> dict[str, Any]:
     inbound = sc.get("inbound_corridor") or {}
     outbound = sc.get("outbound_corridor") or {}
     capex_cr = ctx["capex_cr"]
-
-    if capex_cr <= 1.0:
-        msme_class = "Micro"
-    elif capex_cr <= 10.0:
-        msme_class = "Small"
-    elif capex_cr <= 50.0:
-        msme_class = "Medium"
-    else:
-        msme_class = "Large / Non-MSME"
+    pm_est_cr = round(capex_cr * 0.55, 2)
+    turnover_est_cr = round(pm_est_cr * dpr_agent.DEFAULT_ASSET_TURNOVER_X, 2)
+    msme_info = finance_agent.classify_msme_apr2025(pm_est_cr, turnover_est_cr)
+    msme_class = f"{msme_info['msme_class']} ({msme_info['gazette_ref']})"
 
     nic = ctx["nic_code"]
     annual_tons = max(400.0, round(capex_cr * 180.0, 1))
@@ -559,40 +616,41 @@ def build_executive_brief_pdf(ws: dict[str, Any], share_url: str) -> bytes:
     pdf.set_auto_page_break(auto=False)
     pdf.add_page()
 
-    # Header
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.set_text_color(30, 58, 138)
-    pdf.cell(150, 8, sanitize_pdf_text("UDYOG-OS | Executive Investment & Bankability Brief"), new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 9)
-    pdf.set_text_color(80, 90, 105)
-    date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    pdf.cell(
-        150,
-        5,
-        sanitize_pdf_text(f"Ref: UDYOG-{ctx['ws_id'].upper()}  |  {ctx['policy_framework']}  |  {date_str}"),
-        new_x="LMARGIN",
-        new_y="NEXT",
-    )
-
-    # Top-right QR box
+    # Top-right QR box positioned first so left header width never collides with QR
     qr_x = pdf.w - pdf.r_margin - 36.0
-    qr_y = 12.0
+    qr_y = 11.0
+    left_w = qr_x - pdf.l_margin - 6.0
     _draw_qr_in_pdf(pdf, share_url, qr_x, qr_y, size_mm=34.0)
     pdf.set_xy(qr_x - 2, qr_y + 35.0)
     pdf.set_font("Helvetica", "B", 7.5)
     pdf.set_text_color(90, 63, 192)
     pdf.cell(38, 4, "Scan Live Dossier", align="C")
 
+    # Left Header constrained strictly to left_w
+    pdf.set_xy(pdf.l_margin, 11.0)
+    pdf.set_font("Helvetica", "B", 14.5)
+    pdf.set_text_color(30, 58, 138)
+    pdf.multi_cell(left_w, 6.5, sanitize_pdf_text("UDYOG-OS | Executive Investment & Bankability Brief"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 8.2)
+    pdf.set_text_color(80, 90, 105)
+    date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    pdf.multi_cell(
+        left_w,
+        4.2,
+        sanitize_pdf_text(f"Ref: UDYOG-{ctx['ws_id'].upper()} | {ctx['policy_framework']} | {date_str}"),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+
     # Enterprise table on left (leaving room for QR)
-    pdf.set_xy(pdf.l_margin, 28)
-    left_w = qr_x - pdf.l_margin - 6.0
-    label_w = 42.0
+    pdf.set_xy(pdf.l_margin, max(pdf.get_y() + 2.0, 29.0))
+    label_w = 40.0
     val_w = left_w - label_w
     meta_rows = [
-        ("Enterprise", ctx["name"]),
-        ("Sector / Type", f"{ctx['sector']} ({ctx['tier']})"),
-        ("NIC / CPCB", f"{ctx['nic_code']} | {ctx['cpcb_category']} (PI {ctx['pollution_index']})"),
-        ("Target Zone", f"{ctx['zone_name'][:36]}, {ctx['district']}"),
+        ("Enterprise", _truncate_words(ctx["name"], 46)),
+        ("Sector / Type", _truncate_words(f"{ctx['sector']} ({ctx['tier']})", 46)),
+        ("NIC / CPCB", _truncate_words(f"{ctx['nic_code']} | {ctx['cpcb_category']} (PI {ctx['pollution_index']})", 46)),
+        ("Target Zone", _truncate_words(f"{ctx['zone_name']}, {ctx['district']}", 46)),
         ("Scale & Scale-Out", f"{ctx['acres']:.2f} ac | Rs. {ctx['capex_cr']:.2f} Cr | {ctx['workers']} staff"),
     ]
     for k, v in meta_rows:
@@ -600,10 +658,10 @@ def build_executive_brief_pdf(ws: dict[str, Any], share_url: str) -> bytes:
         pdf.set_font("Helvetica", "B", 8.5)
         pdf.set_fill_color(241, 245, 249)
         pdf.set_text_color(30, 41, 59)
-        pdf.cell(label_w, 6.2, sanitize_pdf_text(k), border=1, fill=True)
+        pdf.cell(label_w, 6.0, sanitize_pdf_text(k), border=1, fill=True)
         pdf.set_font("Helvetica", "", 8.5)
         pdf.set_text_color(15, 23, 42)
-        pdf.cell(val_w, 6.2, sanitize_pdf_text(v)[:56], border=1, new_x="LMARGIN", new_y="NEXT")
+        pdf.cell(val_w, 6.0, sanitize_pdf_text(v), border=1, new_x="LMARGIN", new_y="NEXT")
 
     pdf.set_y(max(pdf.get_y(), qr_y + 42.0) + 1)
 
@@ -729,8 +787,8 @@ def build_executive_brief_pdf(ws: dict[str, Any], share_url: str) -> bytes:
     for c in (arb_card.get("candidates") or [])[:3]:
         pdf.set_x(pdf.l_margin)
         row_vals = [
-            sanitize_pdf_text(c.get("name") or "")[:34],
-            sanitize_pdf_text(c.get("district") or "")[:14],
+            _truncate_words(c.get("name") or "", 33),
+            _truncate_words(c.get("district") or "", 14),
             f"Rs. {float(c.get('incentive_5yr_cr') or 0):.2f}Cr",
             f"Rs. {float(c.get('land_cost_cr') or 0):.2f}Cr",
             f"Rs. {float(c.get('freight_5yr_cr') or 0):.2f}Cr",
@@ -759,5 +817,146 @@ def build_executive_brief_pdf(ws: dict[str, Any], share_url: str) -> bytes:
     pdf.set_font("Helvetica", "B", 8.5)
     pdf.set_text_color(90, 63, 192)
     _write_para(pdf, 5.0, f"Interactive Dossier URL: {share_url}")
+    return bytes(pdf.output())
+
+
+def build_investor_prospectus_pdf(
+    ws: dict[str, Any],
+    share_url: str,
+    mode: str = "investor",
+) -> bytes:
+    """Build a bank-ready Debt CMA Package OR Investor/JV Prospectus PDF with embedded QR."""
+    pkg = finance_agent.compute_cma_and_prospectus(ws)
+    ctx = _resolve_workspace_context(ws)
+    cost = pkg["cost_of_project"]
+    means = pkg["means_of_finance"]
+    cma = pkg["cma_model"]
+    schemes = pkg["scheme_matches"]
+    prosp = pkg["investor_prospectus"]
+    cov = cma["covenants"]
+    f1 = cma["form_1_limits"]
+    is_investor = mode.strip().lower() == "investor"
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=14)
+    pdf.add_page()
+
+    qr_x = pdf.w - pdf.r_margin - 34.0
+    qr_y = 11.0
+    left_w = qr_x - pdf.l_margin - 6.0
+    _draw_qr_in_pdf(pdf, share_url, qr_x, qr_y, size_mm=32.0)
+
+    pdf.set_xy(pdf.l_margin, 11.0)
+    pdf.set_font("Helvetica", "B", 14.5)
+    pdf.set_text_color(30, 58, 138)
+    title_str = (
+        "UDYOG-OS | Investor & JV Equity Prospectus"
+        if is_investor
+        else "UDYOG-OS | Bank Credit Appraisal & CMA Package (Forms I-VI)"
+    )
+    pdf.multi_cell(left_w, 6.5, sanitize_pdf_text(title_str), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 8.5)
+    pdf.set_text_color(80, 90, 105)
+    pdf.multi_cell(
+        left_w,
+        4.4,
+        sanitize_pdf_text(
+            f"{_truncate_words(ctx['name'], 50)} | {_truncate_words(ctx['zone_name'], 32)}, {ctx['district']} (MP) | "
+            f"MSME Tier: {schemes['msme_classification']['msme_class']} ({schemes['msme_classification']['gazette_ref']})"
+        ),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+    pdf.set_y(max(pdf.get_y() + 2.0, qr_y + 36.0))
+
+    # Section 1: Cost of Project & Means of Finance
+    _section_heading(pdf, "1. Cost of Project (5-Bucket Split) & Means of Finance")
+    q_pct = (cost.get("verification") or {}).get("quoted_pct", 0.0)
+    _write_kv_table(
+        pdf,
+        [
+            ("Land & Site Dev (0% EFCI)", f"Rs. {cost['land_cr']:.2f} Cr (Excluded from Depreciation & MP EFCI)"),
+            ("Factory Shed & Civil Works", f"Rs. {cost['civil_cr']:.2f} Cr (EFCI Cap: {cost['civil_cap_pct_of_pm']:.0f}% of P&M)"),
+            ("Plant Machinery & ETP / Solar", f"Rs. {cost['plant_machinery_cr'] + cost['etp_solar_cr']:.2f} Cr (100% EFCI | {q_pct:.0f}% RFQ-Quoted)"),
+            ("Pre-Op / IDC + NWC Margin", f"Rs. {cost['preop_idc_cr'] + cost['wc_margin_cr']:.2f} Cr (Total Project Cost: Rs. {means['total_cost_cr']:.2f} Cr)"),
+            ("Means of Finance", f"Term Debt: Rs. {means['term_loan_cr']:.2f} Cr ({means['debt_equity_ratio']}) | Equity: Rs. {means['promoter_equity_cr']:.2f} Cr | Post-COD Subsidies: Rs. {means['post_cod_state_subsidy_cr']:.2f} Cr"),
+        ],
+        label_w=60.0,
+    )
+
+    if is_investor:
+        _section_heading(pdf, "2. Investor Cap-Table, Use of Funds & Equity Returns")
+        _write_kv_table(
+            pdf,
+            [
+                ("Promoter vs Investor Equity", f"Promoter Rs. {prosp['promoter_equity_cr']:.2f} Cr | Target Investor Rs. {prosp['investor_equity_cr']:.2f} Cr ({prosp['investor_dilution_pct']:.0f}% stake)"),
+                ("Equity IRR (Assumed Exit)", f"{prosp['equity_irr_pct']:.2f}% IRR (Explicit assumption: {prosp['exit_ebitda_multiple_assumption']:.1f}x Year-5 EBITDA exit)"),
+                ("Year-3 Pre-Tax RoCE / Payback", f"{prosp['roce_yr3_pct']:.1f}% RoCE | {prosp['payback_years']:.2f} yrs payback | Rs. {prosp['revenue_per_worker_lakhs_yr3']:.1f} L rev/worker"),
+                ("GST Capital ITC & Subsidy Shield", f"Est. GST ITC Rs. {cost['est_capital_gst_itc_cr']:.2f} Cr | MP + Central Grants Rs. {prosp['state_central_subsidy_cr']:.2f} Cr"),
+            ],
+            label_w=60.0,
+        )
+    else:
+        _section_heading(pdf, "2. SBI / SIDBI Credit Covenants, Working Capital & CGTMSE Cover")
+        cgt = schemes["cgtmse"]
+        _write_kv_table(
+            pdf,
+            [
+                ("Working Capital Assessment", f"{f1['wc_assessment_method']} | Peak CC: Rs. {f1['working_capital_cc_cr']:.2f} Cr | NWC: Rs. {f1['promoter_nwc_margin_cr']:.2f} Cr"),
+                ("CGTMSE Guarantee Structure", f"{cgt['mode']} | {cgt['guarantee_pct']:.0f}% cover on Rs. {cgt['covered_loan_cr']:.2f} Cr | AGF {cgt['agf_pct']:.2f}% p.a."),
+                ("Core Bank Covenants", f"Avg DSCR {cov['avg_dscr']:.2f}x | Min DSCR {cov['min_dscr']:.2f}x | Current Ratio {cov['current_ratio_y1']:.2f}x | TOL/TNW {cov['tol_tnw_y1']:.2f}x | FACR {cov['facr_y1']:.2f}x"),
+                ("TReDS Working Capital Offset", f"Rs. {f1['treds_cash_freed_cr']:.2f} Cr cash freed | Rs. {f1['treds_annual_savings_lakhs']:.2f} L/yr net interest savings"),
+            ],
+            label_w=60.0,
+        )
+
+    _section_heading(pdf, "3. Matched MP 2025 & Central Financing Schemes (Verified Rules)")
+    for sc in (schemes.get("eligible_schemes") or [])[:5]:
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_text_color(10, 116, 73)
+        _write_para(pdf, 4.6, f"[ELIGIBLE] {sc['name']} — {sc['estimated_benefit']}")
+        pdf.set_font("Helvetica", "", 8.0)
+        pdf.set_text_color(71, 85, 105)
+        _write_para(pdf, 4.2, f"Basis: {'; '.join(sc.get('reasons') or [])} ({sc.get('source_ref')})")
+
+    _section_heading(pdf, "4. 7-Year CMA Operating & Debt Service Schedule (INR Crore)")
+    widths = [20.0, 16.0, 22.0, 22.0, 22.0, 22.0, 20.0, 22.0, 24.0]
+    headers = ["Year", "Util%", "Rev", "EBITDA", "PAT", "Subsidy", "DSCR", "CurRat", "TOL/TNW"]
+    pdf.set_x(pdf.l_margin)
+    pdf.set_font("Helvetica", "B", 8.0)
+    pdf.set_fill_color(239, 246, 255)
+    pdf.set_text_color(30, 58, 138)
+    for w, h in zip(widths, headers):
+        pdf.cell(w, 5.8, h, border=1, fill=True, align="C")
+    pdf.ln()
+    pdf.set_font("Helvetica", "", 8.0)
+    pdf.set_text_color(15, 23, 42)
+    for r in cma["form_2_operating_7yr"]:
+        pdf.set_x(pdf.l_margin)
+        vals = [
+            r["year"], f"{r['utilization_pct']:.0f}%", f"{r['revenue_cr']:.2f}", f"{r['ebitda_cr']:.2f}",
+            f"{r['pat_cr']:.2f}", f"{r['subsidy_inflow_cr']:.2f}", f"{r['dscr']:.2f}x",
+            f"{r['current_ratio']:.2f}", f"{r['tol_tnw']:.2f}",
+        ]
+        for idx, (w, val) in enumerate(zip(widths, vals)):
+            pdf.cell(w, 5.3, val, border=1, align="L" if idx == 0 else "R")
+        pdf.ln()
+
+    if not is_investor and cma.get("stress_matrix"):
+        _section_heading(pdf, "5. Credit Stress Matrix & Automated Pre-Sanction Red-Flag Linter")
+        for st in cma["stress_matrix"]:
+            pdf.set_x(pdf.l_margin)
+            pdf.set_font("Helvetica", "", 8.2)
+            _write_para(pdf, 4.5, f"- {st['scenario']}: Avg DSCR {st['avg_dscr']:.2f}x | Min DSCR {st['min_dscr']:.2f}x | Verdict: {st['verdict']}")
+        for rf in (cma.get("red_flags") or [])[:4]:
+            pdf.set_font("Helvetica", "B", 8.0)
+            pdf.set_text_color(180, 83, 9)
+            _write_para(pdf, 4.3, f"[{rf['severity']} Flag] {rf['title']} -> Fix: {rf['fix']}")
+
+    pdf.ln(2)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(90, 63, 192)
+    _write_para(pdf, 4.8, f"Verified Live Dossier QR URL: {share_url}?mode={'investor' if is_investor else 'debt'}")
     return bytes(pdf.output())
 

@@ -164,6 +164,7 @@ export default function MapPage() {
   const reduce = useReducedMotion();
   const wide = useWide();
   const mapRef = useRef<MapRef>(null);
+  const pendingFlyRef = useRef<{ zone: IndustrialZone; zoom3D: boolean } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
   const drag = useDragControls();
@@ -296,11 +297,16 @@ export default function MapPage() {
       : { top: 70, left: 30, right: 30, bottom: card ? 330 : PEEK + 30 };
 
   function flyToZone(zone: IndustrialZone, zoom3D: boolean) {
+    if (!mapRef.current) {
+      pendingFlyRef.current = { zone, zoom3D };
+      return;
+    }
+    pendingFlyRef.current = null;
     const view = zoom3D
       ? { center: [zone.lng, zone.lat] as [number, number], zoom: 15.6, pitch: 54, bearing: -24, padding: pad(true) }
       : { center: [zone.lng, zone.lat] as [number, number], zoom: 11.8, pitch: 35, bearing: 0, padding: pad(true) };
-    if (reduce) mapRef.current?.jumpTo(view);
-    else mapRef.current?.flyTo({ ...view, duration: 1400, curve: 1.5 });
+    if (reduce) mapRef.current.jumpTo(view);
+    else mapRef.current.flyTo({ ...view, duration: 1400, curve: 1.5 });
   }
 
   function selectZone(zone: IndustrialZone, forceTwin?: boolean) {
@@ -674,7 +680,14 @@ export default function MapPage() {
             mapStyle={mapStyle}
             attributionControl={{ compact: true }}
             style={{ width: "100%", height: "100%" }}
-            onLoad={(e) => e.target.once("idle", () => setRevealed(true))}
+            onLoad={(e) => {
+              e.target.once("idle", () => setRevealed(true));
+              if (pendingFlyRef.current) {
+                const pending = pendingFlyRef.current;
+                pendingFlyRef.current = null;
+                requestAnimationFrame(() => flyToZone(pending.zone, pending.zoom3D));
+              }
+            }}
             onError={() => setTilesFailed(true)}
             onData={(e) => { if (e.dataType === "source" && "isSourceLoaded" in e && e.isSourceLoaded) setTilesFailed(false); }}
           >
@@ -746,7 +759,10 @@ export default function MapPage() {
         <motion.aside initial={reduce ? false : { y: sheetMax }} animate={{ y: sheetY }} transition={{ type: "spring", stiffness: 380, damping: 40 }}
           drag="y" dragListener={false} dragControls={drag} dragConstraints={{ top: 0, bottom: sheetMax - PEEK }} dragElastic={0.06} onDragEnd={onDragEnd}
           style={{ height: sheetMax }} aria-label="MP Industrial Zones"
-          className="glass absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[1.75rem] border-t border-rule/70 shadow-[0_-12px_40px_-16px_rgb(28_21_48/0.35)]">
+          className={cn(
+            "glass absolute inset-x-0 bottom-0 z-10 flex flex-col overflow-hidden rounded-t-[1.75rem] border-t border-rule/70 shadow-[0_-12px_40px_-16px_rgb(28_21_48/0.35)] transition-opacity",
+            selected && "pointer-events-none invisible opacity-0",
+          )}>
           <div className="touch-none px-5 pb-3" onPointerDown={(e) => drag.start(e)}>
             <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
               className="mx-auto flex h-6 w-full items-center justify-center" aria-label={expanded ? "Lower zone list" : "Raise zone list"}>

@@ -38,6 +38,14 @@ export function SensitivitySandbox({
   const seqRef = useRef(0);
 
   useEffect(() => {
+    setCapex(Math.min(150, Math.max(1, Math.round(workspace.capex_cr))));
+    setAcres(Math.min(30, Math.max(0.5, Number(workspace.acres) || 3)));
+    setWorkers(Math.min(500, Math.max(10, Math.round(workspace.workers))));
+    setSimResult(null);
+    setSimError(null);
+  }, [workspace.id, workspace.capex_cr, workspace.acres, workspace.workers]);
+
+  useEffect(() => {
     if (!open) return;
     const seq = ++seqRef.current;
     const timer = setTimeout(() => {

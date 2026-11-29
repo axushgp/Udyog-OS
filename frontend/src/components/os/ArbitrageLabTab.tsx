@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, IndianRupee, Loader2, MapPin, Play, RefreshCw, Scale, Truck, Users } from "lucide-react";
+import { ArrowRight, CheckCircle2, IndianRupee, Loader2, MapPin, PencilRuler, Play, RefreshCw, Scale, Truck, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {
@@ -31,6 +31,7 @@ export function ArbitrageLabTab({
   const [arbError, setArbError] = useState<string | null>(null);
   const [arbNotice, setArbNotice] = useState<string | null>(null);
   const [arbRunSeq, setArbRunSeq] = useState(0);
+  const [showStudio, setShowStudio] = useState(false);
 
   useEffect(() => {
     setOrigin(workspace.raw_material_origin || "Mumbai");
@@ -183,6 +184,7 @@ export function ArbitrageLabTab({
 
       {/* Live Policy & CapEx What-If Simulator */}
       <SensitivitySandbox
+        key={workspace.id}
         workspace={workspace}
         origin={origin}
         destination={destination}
@@ -215,8 +217,49 @@ export function ArbitrageLabTab({
         </div>
       )}
 
-      {/* Side-by-Side Summary: Zone Fit, Subsidies (MPIPP), Gravity (OSRM), Panchayat Villages */}
-      <FactoryBlueprint workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+      {/* Collapsible 2D Factory Design Studio (keeps financial arbitrage uncluttered by default) */}
+      <section className="surface overflow-hidden rounded-[1.5rem]">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-6">
+          <div>
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand">
+              <PencilRuler className="size-3.5" aria-hidden /> Interactive 2D Factory Layout Studio &amp; 3D Map Sync
+            </p>
+            <p className="mt-0.5 text-xs text-muted">
+              {workspace.acres} acres ·{" "}
+              {workspace.snapshot?.custom_blueprint?.blocks?.length
+                ? `Custom layout (${workspace.snapshot.custom_blueprint.blocks.length} blocks synced to 3D Twin)`
+                : "Customize sheds, solar PV, ETP/ZLD & docks against MPPCB >=33% green belt rules"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {zone && (
+              <Link
+                to={`/map?zone=${encodeURIComponent(zone.recommended_zone.zone_id)}&ws=${encodeURIComponent(workspace.id)}&twin=1`}
+                className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-3 py-1.5 text-xs font-semibold text-ink-2 hover:border-brand hover:text-brand"
+              >
+                Inspect 3D Twin <ArrowRight className="size-3" aria-hidden />
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowStudio((v) => !v)}
+              aria-expanded={showStudio}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition",
+                showStudio ? "bg-brand text-white" : "bg-ink text-paper hover:bg-brand",
+              )}
+            >
+              <PencilRuler className="size-3.5" aria-hidden />
+              {showStudio ? "Hide Layout Studio" : "Open 2D Design Studio"}
+            </button>
+          </div>
+        </div>
+        {showStudio && (
+          <div className="border-t border-rule/75 p-4 sm:p-5">
+            <FactoryBlueprint workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+          </div>
+        )}
+      </section>
 
       <section aria-label="Plant site intelligence summary" className="grid gap-4 md:grid-cols-2">
         {/* 1. Zone Fit */}
@@ -309,6 +352,12 @@ export function ArbitrageLabTab({
                   </li>
                 ))}
               </ul>
+              <Link
+                to={`/os?ws=${encodeURIComponent(workspace.id)}&tab=capital`}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+              >
+                Model 5-Bucket CapEx, EFCI &amp; Central+MP Schemes <ArrowRight className="size-3" aria-hidden />
+              </Link>
             </div>
           ) : (
             <p className="mt-3 text-sm text-muted">Run OS agents to model MPIPP 2021/2025 capital &amp; power incentives.</p>

@@ -21,8 +21,11 @@ class MPDataCache:
     """In-memory snapshot of all data/mp/*.toml datasets."""
 
     zones: list[dict[str, Any]] = field(default_factory=list)
+    zones_meta: dict[str, Any] = field(default_factory=dict)
     subsidies: dict[str, Any] = field(default_factory=dict)
+    central_schemes: dict[str, Any] = field(default_factory=dict)
     clearances: list[dict[str, Any]] = field(default_factory=list)
+    clearances_meta: dict[str, Any] = field(default_factory=dict)
     officers: list[dict[str, Any]] = field(default_factory=list)
     clusters: list[dict[str, Any]] = field(default_factory=list)
     dignitaries: list[dict[str, Any]] = field(default_factory=list)
@@ -64,6 +67,7 @@ def warm_cache(force: bool = False) -> MPDataCache:
 
         zones_raw = _load_toml(MP_DATA_DIR / "zones.toml")
         subsidies_raw = _load_toml(MP_DATA_DIR / "subsidies.toml")
+        schemes_raw = _load_toml(MP_DATA_DIR / "central_schemes.toml")
         clearances_raw = _load_toml(MP_DATA_DIR / "clearances.toml")
         officers_raw = _load_toml(MP_DATA_DIR / "officers.toml")
         clusters_raw = _load_toml(MP_DATA_DIR / "clusters.toml")
@@ -80,8 +84,11 @@ def warm_cache(force: bool = False) -> MPDataCache:
 
         _CACHE = MPDataCache(
             zones=_as_list(zones_raw.get("zone")),
+            zones_meta=zones_raw.get("meta") if isinstance(zones_raw.get("meta"), dict) else {},
             subsidies=subsidies_raw,
+            central_schemes=schemes_raw,
             clearances=_as_list(clearances_raw.get("clearance")),
+            clearances_meta=clearances_raw.get("meta") if isinstance(clearances_raw.get("meta"), dict) else {},
             officers=_as_list(officers_raw.get("officer")),
             clusters=_as_list(clusters_raw.get("cluster")),
             dignitaries=_as_list(dignitaries_raw.get("dignitary")),

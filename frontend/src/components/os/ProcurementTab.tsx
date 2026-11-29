@@ -1,5 +1,6 @@
-import { ArrowUpRight, Check, Copy, Loader2, Mail, MessageCircle, Plus, Search, Sparkles } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Copy, Loader2, Mail, MessageCircle, Plus, Search, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import {
   createRfq,
   formatInrCompact,
@@ -572,6 +573,17 @@ export function ProcurementTab({
             </div>
           </div>
         )}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-rule/70 pt-3.5 text-xs">
+          <span className="text-muted">
+            Quoted vendor offers feed straight into Plant &amp; Machinery Cost of Project &amp; MP 2025 EFCI subsidy verification.
+          </span>
+          <Link
+            to={`/os?ws=${encodeURIComponent(workspace.id)}&tab=capital`}
+            className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+          >
+            Open Capital &amp; CMA Studio <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </div>
       </section>
     </div>
   );

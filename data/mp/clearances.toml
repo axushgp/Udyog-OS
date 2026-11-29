@@ -18,6 +18,10 @@
 #   escalation_designation : string   - Appellate / escalation authority designation
 #   track                  : string   - Enum: "A" | "B" | "C" (parallel execution / priority track)
 
+[meta]
+as_of = "2025-04-01"
+source = "MP Lok Seva Guarantee Act SLA & Invest MP Parallel Track A/B/C DAG"
+
 [[clearance]]
 id = "mpidc-land-allotment"
 name = "MPIDC Industrial Land Allotment & Lease Deed Execution"

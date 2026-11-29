@@ -1,0 +1,211 @@
+# UDYOG-OS — Central & State MSME Capital, Machinery & Credit Guarantee Schemes
+# File: data/mp/central_schemes.toml
+#
+# Verified 2025-2026 statutory parameters (no runtime LLM speculation).
+
+[meta]
+title = "Central Govt, SIDBI & MP State MSME Financing Matrix (2025-26)"
+as_of = "2025-04-01"
+notes = "Includes Union Budget 2025-26 MSME S.O. 1364(E) slabs, CGTMSE CGS-I Rs 10 Cr ceiling, SIDBI EXPRESS/SPEED, PMMY Tarun Plus, RAMP MSE-SPICE, PMEGP, PMFME, and MP Udyam Kranti."
+
+[msme_classification]
+gazette_ref = "S.O. 1364(E) effective 2025-04-01"
+micro_pm_max_cr = 2.5
+micro_turnover_max_cr = 10.0
+small_pm_max_cr = 25.0
+small_turnover_max_cr = 100.0
+medium_pm_max_cr = 125.0
+medium_turnover_max_cr = 500.0
+
+[cgtmse]
+ceiling_cr = 10.0
+base_guarantee_pct = 75.0
+micro_guarantee_pct = 85.0
+women_scst_guarantee_pct = 85.0
+agf_discount_women_scst_zed_pct = 10.0
+hybrid_security_allowed = true
+
+[[cgtmse.agf_slabs]]
+max_cr = 0.10
+rate_pct = 0.37
+
+[[cgtmse.agf_slabs]]
+max_cr = 0.50
+rate_pct = 0.55
+
+[[cgtmse.agf_slabs]]
+max_cr = 2.00
+rate_pct = 0.85
+
+[[cgtmse.agf_slabs]]
+max_cr = 5.00
+rate_pct = 1.00
+
+[[cgtmse.agf_slabs]]
+max_cr = 10.00
+rate_pct = 1.20
+
+[[scheme]]
+id = "cgtmse-cgs1"
+name = "CGTMSE Credit Guarantee (CGS-I & Hybrid Security)"
+authority = "Ministry of MSME & SIDBI"
+kind = "guarantee"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Micro", "Small"]
+sectors = []
+max_loan_cr = 10.0
+benefit_summary = "75%-85% collateral-free (or partial hybrid collateral) bank guarantee up to Rs 10 Cr"
+portal_url = "https://www.cgtmse.in"
+source_ref = "CGTMSE CGS-I Revised Ceiling Rs 10 Cr & Hybrid Security Norms"
+
+[[scheme]]
+id = "mp-msme-dev-2025"
+name = "MP MSME Development Policy 2025 (Capital Assistance + Interest Subvention)"
+authority = "Dept of MSME, Govt of MP (Invest MP)"
+kind = "state_grant"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Micro", "Small", "Medium"]
+sectors = []
+min_pm_cr = 0.05
+max_pm_cr = 50.0
+base_capex_pct = 40.0
+women_scst_extra_pct = 8.0
+interest_subsidy_pct = 5.0
+interest_years = 7
+installment_years = 7
+benefit_summary = "Up to 40% (48% Women/SC-ST) EFCI Capital Assistance in annual installments + 5% TL interest subsidy"
+portal_url = "https://invest.mp.gov.in"
+source_ref = "MP MSME Development Policy 2025 (w.e.f. 2025-02-24)"
+
+[[scheme]]
+id = "mp-ipp-2025-bipa"
+name = "MP Industrial Promotion Policy 2025 — BIPA"
+authority = "DIPIP / MPIDC, Govt of MP"
+kind = "state_grant"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Medium", "Large"]
+sectors = []
+min_efci_cr = 50.0
+max_benefit_cr = 200.0
+installment_years = 7
+benefit_summary = "Tapering 10%-40% BIPA on EFCI (up to Rs 200 Cr) in 7 annual installments + stamp/duty exemptions"
+portal_url = "https://invest.mp.gov.in"
+source_ref = "Madhya Pradesh Industrial Promotion Policy 2025 (w.e.f. 2025-02-24)"
+
+[[scheme]]
+id = "mp-udyam-kranti"
+name = "MP Mukhyamantri Udyam Kranti Yojana"
+authority = "MSME Dept, Govt of Madhya Pradesh"
+kind = "interest_subsidy"
+project_types = ["greenfield"]
+msme_classes = ["Micro", "Small"]
+sectors = []
+min_project_cr = 0.01
+max_project_cr = 0.50
+interest_subsidy_pct = 3.0
+interest_years = 7
+benefit_summary = "Greenfield mfg loans Rs 1L-50L with 3% annual interest subsidy (7 yrs) + CGTMSE guarantee fee reimbursement"
+portal_url = "https://samast.mponline.gov.in"
+source_ref = "Mukhyamantri Udyam Kranti Yojana Guidelines (MP Govt)"
+
+[[scheme]]
+id = "pmegp-kvic"
+name = "PMEGP — Prime Minister Employment Generation Programme"
+authority = "Ministry of MSME / KVIC / MP DIC"
+kind = "margin_subsidy"
+project_types = ["greenfield"]
+msme_classes = ["Micro", "Small"]
+sectors = []
+max_project_cr = 0.50
+subsidy_pct_urban_general = 15.0
+subsidy_pct_rural_or_special = 25.0
+subsidy_pct_rural_special = 35.0
+benefit_summary = "15%-35% upfront margin money subsidy (3-yr bank TDR lock-in) for greenfield units up to Rs 50 Lakh"
+portal_url = "https://www.jansamarth.in"
+source_ref = "KVIC PMEGP Mfg Limit Rs 50 Lakh via JanSamarth"
+
+[[scheme]]
+id = "pmfme-mofpi"
+name = "PMFME — Credit-Linked Food Processing Capital Subsidy"
+authority = "MoFPI / MP Agro Industries"
+kind = "capital_subsidy"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Micro", "Small"]
+sectors = ["food", "agro", "dairy", "cold", "beverage", "spice", "grain"]
+subsidy_pct = 35.0
+max_subsidy_cr = 0.10
+benefit_summary = "35% credit-linked capital subsidy (up to Rs 10 Lakh per unit) on eligible food processing machinery"
+portal_url = "https://pmfme.mofpi.gov.in"
+source_ref = "MoFPI PMFME Scheme Operational Guidelines"
+
+[[scheme]]
+id = "sidbi-express-machinery"
+name = "SIDBI EXPRESS — Fast-Track Machinery & Equipment Loan"
+authority = "SIDBI (Indore / Bhopal Regional Office)"
+kind = "equipment_finance"
+project_types = ["expansion"]
+msme_classes = ["Micro", "Small", "Medium"]
+sectors = []
+max_loan_cr = 3.0
+max_tenure_months = 60
+min_vintage_years = 3
+benefit_summary = "Up to Rs 3 Cr machinery term loan (up to 100% invoice value, 60m) for profitable 3-yr+ vintage MSMEs"
+portal_url = "https://www.sidbi.in"
+source_ref = "SIDBI EXPRESS Machinery Scheme"
+
+[[scheme]]
+id = "sidbi-speed-smile"
+name = "SIDBI SPEED / SMILE — Term Loan & Soft Capital"
+authority = "SIDBI"
+kind = "equipment_finance"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Micro", "Small", "Medium"]
+sectors = []
+max_loan_cr = 15.0
+max_tenure_months = 84
+benefit_summary = "Institutional term loan up to Rs 15 Cr (84m) & SMILE quasi-equity soft loan for manufacturing plant & machinery"
+portal_url = "https://www.sidbi.in"
+source_ref = "SIDBI SPEED & SMILE Direct Credit Matrix"
+
+[[scheme]]
+id = "mudra-tarun-plus"
+name = "PMMY MUDRA Tarun Plus (Expansion)"
+authority = "MUDRA / Scheduled Commercial Banks"
+kind = "equipment_finance"
+project_types = ["expansion"]
+msme_classes = ["Micro"]
+sectors = []
+min_loan_cr = 0.10
+max_loan_cr = 0.20
+benefit_summary = "Rs 10L-20L collateral-free expansion loan (CGFMU-backed) for repeat borrowers who repaid prior Tarun loan"
+portal_url = "https://www.jansamarth.in"
+source_ref = "PMMY MUDRA Tarun Plus (2024-25 Expansion Notification)"
+
+[[scheme]]
+id = "mse-spice-ramp"
+name = "RAMP MSE-SPICE — Circular & Green Tech Machinery Subsidy"
+authority = "Ministry of MSME / SIDBI (RAMP)"
+kind = "capital_subsidy"
+project_types = ["expansion", "greenfield"]
+msme_classes = ["Micro", "Small"]
+sectors = []
+subsidy_pct = 25.0
+max_subsidy_cr = 0.125
+max_project_cr = 0.50
+benefit_summary = "25% capital subsidy (up to Rs 12.5 Lakh) for circular economy, ETP/ZLD, recycling & green machinery"
+portal_url = "https://www.sidbi.in"
+source_ref = "RAMP Sub-Scheme MSE-SPICE (SIDBI)"
+
+[[scheme]]
+id = "mp-etp-zld-grant"
+name = "MP 2025 Green Industrialization ETP / STP / ZLD Assistance"
+authority = "MPIDC / Dept of MSME, MP"
+kind = "state_grant"
+project_types = ["greenfield", "expansion"]
+msme_classes = ["Micro", "Small", "Medium", "Large"]
+sectors = []
+subsidy_pct = 50.0
+max_subsidy_cr = 10.0
+benefit_summary = "50% capital assistance (up to Rs 10 Cr) on Effluent Treatment, STP & Zero Liquid Discharge systems"
+portal_url = "https://invest.mp.gov.in"
+source_ref = "MP MSME Development Policy 2025 & IPP 2025 Green Provision"

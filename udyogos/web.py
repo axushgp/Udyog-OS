@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request
@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel, Field
 
 from . import __version__, chat, db, impact, llm, mp_tools, qr, voice
-from .agents import arbitrage_agent, dpr_agent, ops_agent, packet_agent, procurement_agent
+from .agents import arbitrage_agent, dpr_agent, finance_agent, ops_agent, packet_agent, procurement_agent
 from .data_loader import get_mp_data, warm_cache
 from .live import is_tavily_configured
 from .paths import resolve_static_app_dir
@@ -249,6 +249,42 @@ class BlueprintSaveRequest(BaseModel):
     blocks: list[BlueprintBlockPayload] = Field(min_length=1, max_length=40)
 
 
+class CapitalProfileUpdateRequest(BaseModel):
+    project_type: Literal["greenfield", "expansion"] | None = None
+    promoter_category: str | None = Field(default=None, max_length=40)
+    vintage_years: int | None = Field(default=None, ge=0, le=50)
+    udyam_pre_capex: bool | None = None
+    rural_location: bool | None = None
+    land_cr: float | None = Field(default=None, ge=0.0, le=20000.0)
+    civil_cr: float | None = Field(default=None, ge=0.0, le=20000.0)
+    plant_machinery_cr: float | None = Field(default=None, gt=0.0, le=30000.0)
+    etp_solar_cr: float | None = Field(default=None, ge=0.0, le=5000.0)
+    preop_idc_cr: float | None = Field(default=None, ge=0.0, le=5000.0)
+    debt_ratio_pct: float | None = Field(default=None, ge=0.0, le=85.0)
+    interest_rate_pct: float | None = Field(default=None, ge=4.0, le=22.0)
+    loan_tenure_years: int | None = Field(default=None, ge=1, le=15)
+    moratorium_months: int | None = Field(default=None, ge=0, le=24)
+    collateral_cr: float | None = Field(default=None, ge=0.0, le=5000.0)
+    use_cgtmse: bool | None = None
+    ebitda_margin_pct: float | None = Field(default=None, ge=5.0, le=60.0)
+    asset_turnover_x: float | None = Field(default=None, ge=0.5, le=6.0)
+    receivable_days: int | None = Field(default=None, ge=15, le=180)
+    inventory_days: int | None = Field(default=None, ge=7, le=180)
+    payable_days: int | None = Field(default=None, ge=0, le=150)
+    treds_carveout_pct: float | None = Field(default=None, ge=0.0, le=90.0)
+    cc_rate_pct: float | None = Field(default=None, ge=5.0, le=22.0)
+    treds_rate_pct: float | None = Field(default=None, ge=4.0, le=18.0)
+    investor_equity_share_pct: float | None = Field(default=None, ge=0.0, le=80.0)
+    exit_ebitda_multiple: float | None = Field(default=None, ge=2.0, le=12.0)
+    anchor_rfq_quotes: bool | None = None
+    report_mode: Literal["debt", "investor"] | None = None
+
+
+class SchemeDiscoverRequest(BaseModel):
+    sector: str = Field(default="", max_length=120)
+    district: str = Field(default="", max_length=80)
+
+
 def _attach_impact(ws: dict[str, Any]) -> dict[str, Any]:
     out = dict(ws)
     out["impact_receipt"] = impact.build_impact_receipt(out.get("snapshot") or {})
@@ -303,6 +339,28 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
         customer_region=destination,
         plant_type=plant_type,
     )
+    existing_snap = ws.get("snapshot") if isinstance(ws.get("snapshot"), dict) else {}
+    ws_for_cma = {
+        **ws,
+        "zone_id": effective_zone_id,
+        "district": district,
+        "sector": sector,
+        "acres": acres,
+        "capex_cr": capex_cr,
+        "workers": workers,
+        "snapshot": existing_snap,
+    }
+    cma_pkg = finance_agent.compute_cma_and_prospectus(ws_for_cma)
+    sub_card = cma_pkg["subsidy_summary"]
+    sub_sum = {
+        "policy_framework": sub_card["policy_framework"],
+        "policy_track": sub_card.get("policy_track", ""),
+        "efci_cr": sub_card.get("efci_cr", 0.0),
+        "total_incentive_cr": sub_card["total_incentive_cr"],
+        "effective_capex_reduction_pct": sub_card["effective_capex_reduction_pct"],
+        "capex_cr": capex_cr,
+    }
+    cost_proj = cma_pkg["cost_of_project"]
     dpr_card, dpr_sum = dpr_agent.compile_dpr_report(
         {
             "session_id": ws["id"],
@@ -310,7 +368,13 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
             "location": f"{effective_zone_name}, {district}, MP",
             "sector": sector,
             "capex_cr": capex_cr,
+            "land_cost_cr": float(cost_proj.get("land_cr") or 0.0),
             "total_incentive_cr": sub_sum.get("total_incentive_cr", 0.0),
+            "cma_package": cma_pkg,
+            "site_summary": site_sum,
+            "pollution_summary": poll_sum,
+            "clearance_summary": clr_sum,
+            "supply_summary": grav_sum,
         }
     )
 
@@ -334,6 +398,12 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
         "arbitrage_debate": arb_card,
         "dpr": dpr_card,
         "dpr_ready": dpr_card,
+        "capital_profile": cma_pkg["capital_profile"],
+        "cost_of_project": cma_pkg["cost_of_project"],
+        "means_of_finance": cma_pkg["means_of_finance"],
+        "scheme_matches": cma_pkg["scheme_matches"],
+        "cma_model": cma_pkg["cma_model"],
+        "investor_prospectus": cma_pkg["investor_prospectus"],
         "summaries": {
             "site": site_sum,
             "pollution": poll_sum,
@@ -346,9 +416,11 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
             "dpr": dpr_sum,
         },
     }
-    existing_bp = (ws.get("snapshot") or {}).get("custom_blueprint")
+    existing_bp = existing_snap.get("custom_blueprint")
     if isinstance(existing_bp, dict):
         snapshot["custom_blueprint"] = existing_bp
+    if isinstance(existing_snap.get("live_scheme_circulars"), dict):
+        snapshot["live_scheme_circulars"] = existing_snap["live_scheme_circulars"]
     updated = db.update_workspace_snapshot(
         ws["id"],
         snapshot,
@@ -596,8 +668,129 @@ def get_dpi_schemas(ws_id: str) -> dict[str, Any]:
 
 
 def _share_url_for_workspace(request: Request, ws_id: str) -> str:
-    base = str(request.base_url).rstrip("/")
+    xf_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    xf_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    if xf_host and xf_proto in {"http", "https"}:
+        base = f"{xf_proto}://{xf_host}"
+    else:
+        base = str(request.base_url).rstrip("/")
     return f"{base}/share/{ws_id}"
+
+
+@app.put("/api/workspaces/{ws_id}/capital")
+@app.patch("/api/workspaces/{ws_id}/capital", include_in_schema=False)
+def update_workspace_capital(ws_id: str, payload: CapitalProfileUpdateRequest) -> dict[str, Any]:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+    cma_pkg = finance_agent.compute_cma_and_prospectus(ws, patch)
+    snap = dict(ws.get("snapshot") or {})
+    snap["capital_profile"] = cma_pkg["capital_profile"]
+    snap["cost_of_project"] = cma_pkg["cost_of_project"]
+    snap["means_of_finance"] = cma_pkg["means_of_finance"]
+    snap["scheme_matches"] = cma_pkg["scheme_matches"]
+    snap["cma_model"] = cma_pkg["cma_model"]
+    snap["investor_prospectus"] = cma_pkg["investor_prospectus"]
+    snap["subsidies"] = cma_pkg["subsidy_summary"]
+    snap["subsidy_breakdown"] = cma_pkg["subsidy_summary"]
+
+    summaries = dict(snap.get("summaries") or {})
+    summaries["subsidies"] = {
+        "policy_framework": cma_pkg["subsidy_summary"]["policy_framework"],
+        "policy_track": cma_pkg["subsidy_summary"].get("policy_track", ""),
+        "efci_cr": cma_pkg["subsidy_summary"].get("efci_cr", 0.0),
+        "total_incentive_cr": cma_pkg["subsidy_summary"]["total_incentive_cr"],
+        "effective_capex_reduction_pct": cma_pkg["subsidy_summary"]["effective_capex_reduction_pct"],
+        "capex_cr": cma_pkg["cost_of_project"]["fixed_capex_cr"],
+    }
+    snap["summaries"] = summaries
+
+    dpr_card, dpr_sum = dpr_agent.compile_dpr_report(
+        {
+            "session_id": ws["id"],
+            "project_name": ws["name"],
+            "location": f"{ws.get('zone_id')}, {ws.get('district')}, MP",
+            "sector": ws.get("sector"),
+            "capex_cr": cma_pkg["cost_of_project"]["fixed_capex_cr"],
+            "land_cost_cr": float(cma_pkg["cost_of_project"].get("land_cr") or 0.0),
+            "total_incentive_cr": cma_pkg["subsidy_summary"]["total_incentive_cr"],
+            "debt_ratio": float(cma_pkg["capital_profile"]["debt_ratio_pct"]) / 100.0,
+            "interest_rate_pct": float(cma_pkg["capital_profile"]["interest_rate_pct"]),
+            "loan_tenure_years": int(cma_pkg["capital_profile"]["loan_tenure_years"]),
+            "ebitda_margin_pct": float(cma_pkg["capital_profile"]["ebitda_margin_pct"]),
+            "cma_package": cma_pkg,
+            "site_summary": summaries.get("site"),
+            "pollution_summary": summaries.get("pollution"),
+            "clearance_summary": summaries.get("clearances"),
+            "supply_summary": summaries.get("supply_chain"),
+        }
+    )
+    snap["dpr"] = dpr_card
+    snap["dpr_ready"] = dpr_card
+    summaries["dpr"] = dpr_sum
+
+    updated = db.update_workspace_snapshot(ws_id, snap)
+    return {"workspace": _attach_impact(updated or {**ws, "snapshot": snap}), "capital_package": cma_pkg}
+
+
+@app.post("/api/workspaces/{ws_id}/schemes/discover")
+def discover_workspace_schemes(ws_id: str, payload: SchemeDiscoverRequest | None = None) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    res = finance_agent.discover_live_schemes(
+        ws,
+        sector=payload.sector if payload else "",
+        district=payload.district if payload else "",
+    )
+    snap = dict(ws.get("snapshot") or {})
+    snap["live_scheme_circulars"] = res
+    db.update_workspace_snapshot(ws_id, snap)
+    return res
+
+
+@app.get("/api/workspaces/{ws_id}/cma.json")
+def get_workspace_cma_json(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    snap = ws.get("snapshot") if isinstance(ws.get("snapshot"), dict) else {}
+    if isinstance(snap.get("cma_model"), dict) and isinstance(snap.get("cost_of_project"), dict):
+        return {
+            "workspace_id": ws_id,
+            "capital_profile": snap.get("capital_profile"),
+            "cost_of_project": snap.get("cost_of_project"),
+            "means_of_finance": snap.get("means_of_finance"),
+            "scheme_matches": snap.get("scheme_matches"),
+            "cma_model": snap.get("cma_model"),
+            "investor_prospectus": snap.get("investor_prospectus"),
+        }
+    pkg = finance_agent.compute_cma_and_prospectus(ws)
+    return {"workspace_id": ws_id, **pkg}
+
+
+@app.get("/api/workspaces/{ws_id}/cma.csv")
+def download_workspace_cma_csv(ws_id: str) -> Response:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    pkg = finance_agent.compute_cma_and_prospectus(ws)
+    csv_bytes = finance_agent.cma_to_csv_bytes(ws, pkg)
+    return Response(
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{ws_id}_cma_schedule.csv"'},
+    )
+
+
+@app.get("/api/workspaces/{ws_id}/prospectus.pdf")
+def download_workspace_prospectus_pdf(
+    ws_id: str,
+    request: Request,
+    mode: Literal["investor", "debt"] = Query("investor", description="Export debt CMA appraisal or investor prospectus"),
+) -> Response:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    share_url = _share_url_for_workspace(request, ws_id)
+    pdf_bytes = packet_agent.build_investor_prospectus_pdf(ws, share_url, mode=mode)
+    suffix = "investor_prospectus" if mode == "investor" else "bank_cma_appraisal"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{ws_id}_{suffix}.pdf"'},
+    )
 
 
 @app.get("/api/workspaces/{ws_id}/brief.pdf")

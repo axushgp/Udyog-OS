@@ -669,5 +669,85 @@ def test_impact_receipt_builder_endpoint_and_pdf(tmp_path: Path, monkeypatch) ->
     assert "Sources:" in joined
 
 
+def test_phase9_efci_schemes_cma_prospectus_and_proxy_qr(tmp_path: Path, monkeypatch) -> None:
+    """Verify EFCI subsidy calibration, MP 2025/Central schemes, CMA I-VI, Investor Prospectus, CSV, and proxy HTTPS."""
+    import re as _re
+    import zlib
+    from udyogos import db
+
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "phase9.sqlite"))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(tmp_path / "dpr"))
+    db.init_db(force_seed=True)
+    warm_cache()
+
+    # 1. EFCI fix: power rebate no longer inflates 5x; Women/SC-ST MSME gets +8% booster vs General
+    sub_gen, _ = mp_tools.calculate_subsidies("Dhar", "Pharmaceuticals", 20.0, 150, "MSME")
+    sub_wom, _ = mp_tools.calculate_subsidies("Dhar", "Pharmaceuticals", 20.0, 150, "MSME", promoter_category="Women")
+    assert sub_wom["total_incentive_cr"] > sub_gen["total_incentive_cr"]
+    pwr = next(i for i in sub_gen["incentive_items"] if i["id"] == "power_rebate")
+    assert pwr["amount_cr"] < 2.0  # Fixed from old 4.00 Cr 5x inflation bug
+
+    client = TestClient(app)
+
+    # 2. Update 5-bucket CapEx, moratorium, CGTMSE & verify CMA recalculation persists
+    r_cap = client.put(
+        "/api/workspaces/ws-pharma-pithampur/capital",
+        json={
+            "project_type": "greenfield",
+            "promoter_category": "Women",
+            "land_cr": 4.5,
+            "civil_cr": 3.5,
+            "plant_machinery_cr": 9.0,
+            "etp_solar_cr": 1.8,
+            "preop_idc_cr": 1.2,
+            "moratorium_months": 12,
+            "loan_tenure_years": 7,
+            "collateral_cr": 2.0,
+            "use_cgtmse": True,
+            "report_mode": "investor",
+        },
+    )
+    assert r_cap.status_code == 200
+    pkg = r_cap.json()["capital_package"]
+    assert pkg["cost_of_project"]["efci_eligible_cr"] == 14.3
+    assert pkg["scheme_matches"]["msme_classification"]["msme_class"] == "Small"
+    assert pkg["scheme_matches"]["cgtmse"]["guarantee_pct"] == 85.0
+    assert len(pkg["cma_model"]["form_2_operating_7yr"]) == 7
+    assert len(pkg["cma_model"]["stress_matrix"]) == 5
+
+    # 3. CMA JSON & CSV export + Dual Prospectus PDFs
+    assert client.get("/api/workspaces/ws-pharma-pithampur/cma.json").status_code == 200
+    r_csv = client.get("/api/workspaces/ws-pharma-pithampur/cma.csv")
+    assert r_csv.status_code == 200
+    assert "Land & Site Development (0% EFCI)" in r_csv.text
+
+    for mode in ("debt", "investor"):
+        r_p = client.get(f"/api/workspaces/ws-pharma-pithampur/prospectus.pdf?mode={mode}")
+        assert r_p.status_code == 200
+        assert r_p.content[:5] == b"%PDF-"
+
+    # 4. Reverse-proxy X-Forwarded-Proto HTTPS encoding inside brief.pdf & impact dates
+    r_https = client.get(
+        "/api/workspaces/ws-pharma-pithampur/brief.pdf",
+        headers={"x-forwarded-proto": "https", "x-forwarded-host": "udyog-os.onrender.com"},
+    )
+    assert r_https.status_code == 200
+    dec_chunks = []
+    for chunk in _re.findall(rb"stream[\r\n]+(.*?)endstream", r_https.content, _re.S):
+        try:
+            dec_chunks.append(zlib.decompress(chunk).decode("latin-1", "ignore"))
+        except zlib.error:
+            pass
+    text_blob = "\n".join(dec_chunks).replace("\\(", "(").replace("\\)", ")")
+    assert "https://udyog-os.onrender.com/share/ws-pharma-pithampur" in text_blob
+
+    # 5. Quarantined scheme radar endpoint
+    r_rad = client.post("/api/workspaces/ws-pharma-pithampur/schemes/discover", json={})
+    assert r_rad.status_code == 200
+    assert len(r_rad.json()["circulars"]) >= 1
+    assert all(c["quarantined"] is True for c in r_rad.json()["circulars"])
+
+
+
 
 

@@ -5,11 +5,27 @@
 # category-wise incentive schedules, sector multipliers, and mega-project thresholds.
 
 [meta]
-policy_name = "Madhya Pradesh Industrial Promotion Policy (MPIPP) 2023-28 & MSME Development Policy"
-effective_from = "2023-04-01"
-effective_to = "2028-03-31"
+policy_name = "MP MSME Development Policy 2025 & Industrial Promotion Policy (IPP) 2025"
+effective_from = "2025-02-24"
+effective_to = "2030-03-31"
+as_of = "2025-02-24"
 currency = "INR"
-notes = "BIPA / CapEx assistance up to 40% of Eligible Fixed Capital Investment (EFCI) in 4-7 annual installments; MSME units eligible for 15-40% CapEx assistance; ETP/ZLD capital subsidy 50% up to INR 5-10 Cr; 5% interest subsidy on term loans; 50-100% stamp duty & electricity duty exemptions for 5-10 years."
+notes = "MSME Policy 2025: up to 40% (48% Women/SC-ST) EFCI Capital Assistance + 5% interest subsidy + 50% ETP/ZLD up to INR 10 Cr. IPP 2025 (Large/Mega): tapering BIPA 10%-40% of EFCI up to INR 200 Cr in 7 annual installments. Land & Working Capital strictly excluded from EFCI; building capped at 100% of P&M (200% Pharma)."
+
+[efci_rules]
+land_eligible = false
+working_capital_eligible = false
+building_cap_pct_of_pm = 100.0
+pharma_building_cap_pct_of_pm = 200.0
+pm_install_freight_transformer_eligible = true
+msme_pm_max_cr = 50.0
+msme_women_scst_extra_pct = 8.0
+msme_max_ipa_pct = 48.0
+large_bipa_cap_cr = 200.0
+installment_years = 7
+employment_grant_cap_pct_of_efci = 12.0
+power_rebate_cap_pct_of_efci = 12.0
+stamp_duty_base_pct_of_land = 7.5
 
 [district_categories]
 a = ["Indore", "Bhopal", "Gwalior", "Jabalpur"]

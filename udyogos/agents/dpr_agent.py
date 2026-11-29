@@ -57,7 +57,9 @@ def _compute_irr(cash_flows: list[float]) -> float:
 def compute_financial_model(session_context: dict[str, Any]) -> dict[str, Any]:
     """Compute 5-year P&L, cash flow, DSCR, BEP, IRR, and payback period in pure Python."""
     capex_cr = max(float(session_context.get("capex_cr", 45.0)), 0.5)
+    land_cost_cr = max(0.0, min(float(session_context.get("land_cost_cr", 0.0) or 0.0), capex_cr * 0.65))
     subsidy_cr = max(float(session_context.get("total_incentive_cr", 13.8)), 0.0)
+    # Post-COD subsidies reduce effective capital intensity over time, not Day-0 bank funding
     net_capex_cr = round(max(capex_cr - subsidy_cr, capex_cr * 0.45), 2)
 
     debt_ratio = float(session_context.get("debt_ratio", DEFAULT_DEBT_RATIO))
@@ -76,7 +78,9 @@ def compute_financial_model(session_context: dict[str, Any]) -> dict[str, Any]:
     )
     ebitda_margin = float(session_context.get("ebitda_margin_pct", DEFAULT_EBITDA_MARGIN_PCT)) / 100.0
     fixed_opex_share = 0.32
-    depreciation_cr = round(capex_cr * DEFAULT_DEPRECIATION_RATE, 2)
+    # Never depreciate Land; depreciate only Civil + Plant & Machinery
+    depreciable_capex = max(capex_cr - land_cost_cr, capex_cr * 0.30)
+    depreciation_cr = round(depreciable_capex * DEFAULT_DEPRECIATION_RATE, 2)
     tax_rate = DEFAULT_TAX_RATE
 
     years: list[dict[str, Any]] = []
@@ -204,6 +208,53 @@ def render_dpr_html(
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     notes = html.escape(str(session_context.get("notes") or "Prepared via UDYOG-OS MP Industrial Advisory Engine."))
 
+    cma_pkg = session_context.get("cma_package") if isinstance(session_context.get("cma_package"), dict) else None
+    site_sum = session_context.get("site_summary") if isinstance(session_context.get("site_summary"), dict) else {}
+    poll_sum = session_context.get("pollution_summary") if isinstance(session_context.get("pollution_summary"), dict) else {}
+    clr_sum = session_context.get("clearance_summary") if isinstance(session_context.get("clearance_summary"), dict) else {}
+    sup_sum = session_context.get("supply_summary") if isinstance(session_context.get("supply_summary"), dict) else {}
+
+    bucket_html = ""
+    if cma_pkg and isinstance(cma_pkg.get("cost_of_project"), dict):
+        cp = cma_pkg["cost_of_project"]
+        mf = cma_pkg.get("means_of_finance") or {}
+        q_pct = (cp.get("verification") or {}).get("quoted_pct", 0.0)
+        bucket_html = f"""
+  <h2>2. Cost of Project (5-Bucket Split) &amp; MP 2025 EFCI Eligibility</h2>
+  <p><strong>CapEx Verification:</strong> {q_pct:.1f}% vendor-quoted (RFQs) &nbsp;|&nbsp; <strong>MP 2025 EFCI Base (excl. Land &amp; NWC):</strong> INR {cp['efci_eligible_cr']:.2f} Cr</p>
+  <table>
+    <thead><tr><th>Project Component</th><th>INR Cr</th><th>EFCI Treatment</th></tr></thead>
+    <tbody>
+      <tr><td>Land &amp; Site Development</td><td>{cp['land_cr']:.2f}</td><td>Excluded (0% EFCI; 0% Dep)</td></tr>
+      <tr><td>Factory Shed &amp; Civil Works</td><td>{cp['civil_cr']:.2f}</td><td>Capped at {cp['civil_cap_pct_of_pm']:.0f}% of P&amp;M</td></tr>
+      <tr><td>Plant, Machinery &amp; Installation</td><td>{cp['plant_machinery_cr']:.2f}</td><td>100% EFCI + 10% Dep</td></tr>
+      <tr><td>ETP / ZLD &amp; Solar Power</td><td>{cp['etp_solar_cr']:.2f}</td><td>100% EFCI + MP Green Grant</td></tr>
+      <tr><td>Pre-Op, IDC &amp; Contingency + NWC Margin</td><td>{cp['preop_idc_cr'] + cp['wc_margin_cr']:.2f}</td><td>Bank Means: Debt {mf.get('term_loan_cr', cap['term_loan_cr']):.2f} / Eq {mf.get('promoter_equity_cr', cap['promoter_equity_cr']):.2f}</td></tr>
+    </tbody>
+  </table>"""
+
+    stress_html = ""
+    if cma_pkg and isinstance((cma_pkg.get("cma_model") or {}).get("stress_matrix"), list):
+        st_rows = "\n".join(
+            f"<tr><td>{html.escape(s['scenario'])}</td><td>{s['avg_dscr']:.2f}x</td><td>{s['min_dscr']:.2f}x</td><td>{s['bank_irr_pct']:.2f}%</td><td>{html.escape(s['verdict'])}</td></tr>"
+            for s in cma_pkg["cma_model"]["stress_matrix"]
+        )
+        stress_html = f"""
+  <h2>5. Bank Stress Sensitivity Matrix &amp; Working Capital Norms</h2>
+  <p><strong>WC Sizing Method:</strong> {html.escape(str(((cma_pkg['cma_model'].get('form_1_limits') or {}).get('wc_assessment_method')) or 'Nayak Turnover'))} &nbsp;|&nbsp; <strong>Peak CC Limit:</strong> INR {(cma_pkg['cma_model'].get('form_1_limits') or {}).get('working_capital_cc_cr', 0):.2f} Cr</p>
+  <table>
+    <thead><tr><th>Scenario</th><th>Avg DSCR</th><th>Min DSCR</th><th>Project IRR</th><th>Bank Verdict</th></tr></thead>
+    <tbody>{st_rows}</tbody>
+  </table>"""
+
+    site_note = (
+        f"Zone: {html.escape(str(site_sum.get('zone_name') or location))} | "
+        f"Pollution: {html.escape(str(poll_sum.get('cpcb_category') or 'Evaluated'))} "
+        f"(PI {poll_sum.get('pollution_index', '-')}) | "
+        f"Parallel Clearance Path: {clr_sum.get('critical_path_days', '-')} days | "
+        f"Nearest ICD: {html.escape(str((sup_sum.get('multimodal_nodes') or [{}])[0].get('node', 'ICD Pithampur') if isinstance(sup_sum.get('multimodal_nodes'), list) and sup_sum.get('multimodal_nodes') else 'MP Multimodal Corridor'))}"
+    )
+
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -242,14 +293,18 @@ def render_dpr_html(
     <div class="kpi"><div class="label">Average DSCR</div><div class="val">{ratios['average_dscr']:.2f}x</div></div>
   </div>
   <p>
-    <strong>Net Effective Capex:</strong> INR {cap['net_effective_capex_cr']:.2f} Cr &nbsp;|&nbsp;
+    <strong>Net Effective Capex (Post-COD Adjusted):</strong> INR {cap['net_effective_capex_cr']:.2f} Cr &nbsp;|&nbsp;
     <strong>Capital Mix ({cap['debt_equity_ratio']}):</strong> Debt INR {cap['term_loan_cr']:.2f} Cr @ {cap['interest_rate_pct']}% / Equity INR {cap['promoter_equity_cr']:.2f} Cr &nbsp;|&nbsp;
     <strong>Payback Period:</strong> {ratios['payback_period_years']:.2f} years &nbsp;|&nbsp;
     <strong>Avg. Break-Even (BEP):</strong> {ratios['average_bep_pct']:.1f}% &nbsp;|&nbsp;
     <strong>Bankability Score:</strong> {ratios['bankability_score']:.1f}/100
   </p>
+  {bucket_html}
 
-  <h2>2. 5-Year P&amp;L, Cash Flow &amp; Debt Service Projections (INR Crore)</h2>
+  <h2>3. Site Assessment, MPPCB Category &amp; Parallel Clearances</h2>
+  <p>{site_note}</p>
+
+  <h2>4. 5-Year P&amp;L, Cash Flow &amp; Debt Service Projections (INR Crore)</h2>
   <table>
     <thead>
       <tr>
@@ -260,13 +315,14 @@ def render_dpr_html(
       {rows_html}
     </tbody>
   </table>
+  {stress_html}
 
-  <h2>3. Statutory &amp; Advisory Notes</h2>
+  <h2>6. Supply Chain, 2036 Sustainability &amp; Statutory Notes</h2>
   <p>{notes}</p>
   <p>Clearances routed via Invest MP Single Window (invest.mp.gov.in): MPIDC Land Allotment, MPPCB CTE/CTO, DIHS Factory Plan, MPPKVVCL HT Power, and Fire NOC.</p>
 
   <div class="footer">
-    UDYOG-OS — Madhya Pradesh Industrial Advisory &amp; DPR Synthesis Engine. Figures are indicative for bank appraisal and Invest MP CAF submission.
+    UDYOG-OS — Madhya Pradesh Industrial Advisory &amp; DPR Synthesis Engine. Figures are structured for Indian bank CMA appraisal and Invest MP CAF submission.
   </div>
 </body>
 </html>"""
@@ -321,12 +377,58 @@ def _write_fpdf_pdf(
     ]
     for line in summary_lines:
         pdf.cell(0, 6, safe(line), new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(4)
+    pdf.ln(3)
 
-    pdf.set_font("Helvetica", "B", 12)
+    cma_pkg = session_context.get("cma_package") if isinstance(session_context.get("cma_package"), dict) else None
+    site_sum = session_context.get("site_summary") if isinstance(session_context.get("site_summary"), dict) else {}
+    poll_sum = session_context.get("pollution_summary") if isinstance(session_context.get("pollution_summary"), dict) else {}
+    clr_sum = session_context.get("clearance_summary") if isinstance(session_context.get("clearance_summary"), dict) else {}
+    sup_sum = session_context.get("supply_summary") if isinstance(session_context.get("supply_summary"), dict) else {}
+
+    if cma_pkg and isinstance(cma_pkg.get("cost_of_project"), dict):
+        cp = cma_pkg["cost_of_project"]
+        mf = cma_pkg.get("means_of_finance") or {}
+        pdf.set_font("Helvetica", "B", 11.5)
+        pdf.set_text_color(30, 64, 175)
+        pdf.cell(0, 7, "2. 5-Bucket Cost of Project & MP 2025 EFCI Split", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_font("Helvetica", "", 9)
+        pdf.set_text_color(31, 41, 55)
+        q_pct = (cp.get("verification") or {}).get("quoted_pct", 0.0)
+        pdf.set_x(pdf.l_margin)
+        pdf.multi_cell(
+            pdf.epw,
+            5,
+            safe(
+                f"Land: INR {cp['land_cr']:.2f} Cr (0% Dep, 0% EFCI) | Shed/Civil: INR {cp['civil_cr']:.2f} Cr | "
+                f"Plant & Machinery: INR {cp['plant_machinery_cr']:.2f} Cr | ETP/Solar: INR {cp['etp_solar_cr']:.2f} Cr | "
+                f"Pre-Op/NWC: INR {cp['preop_idc_cr'] + cp['wc_margin_cr']:.2f} Cr | "
+                f"Verified EFCI: INR {cp['efci_eligible_cr']:.2f} Cr ({q_pct:.0f}% RFQ-Quoted) | "
+                f"Means: TL {mf.get('term_loan_cr', cap['term_loan_cr']):.2f} Cr / Equity {mf.get('promoter_equity_cr', cap['promoter_equity_cr']):.2f} Cr."
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+        pdf.ln(2)
+
+    pdf.set_font("Helvetica", "B", 11.5)
     pdf.set_text_color(30, 64, 175)
-    pdf.cell(0, 8, "2. 5-Year P&L, Cash Flow & Debt Service Projections (INR Cr)", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, "3. Site, Pollution Tier & Parallel Clearances", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9.2)
+    pdf.set_text_color(31, 41, 55)
+    site_line = (
+        f"Location: {site_sum.get('zone_name') or location} | "
+        f"CPCB Category: {poll_sum.get('cpcb_category', 'Standard')} (PI {poll_sum.get('pollution_index', '-')}) | "
+        f"Invest MP Critical Path: {clr_sum.get('critical_path_days', '-')} days."
+    )
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(pdf.epw, 5.2, safe(site_line), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(2)
 
+    pdf.set_font("Helvetica", "B", 11.5)
+    pdf.set_text_color(30, 64, 175)
+    pdf.cell(0, 8, "4. P&L, Cash Flow & Debt Service Projections (INR Cr)", new_x="LMARGIN", new_y="NEXT")
+
+    cma_rows = ((cma_pkg.get("cma_model") or {}).get("form_2_operating_7yr") if cma_pkg else None) or financials["projections"]
     headers = ["Period", "Util%", "Rev", "EBITDA", "PAT", "OpCF", "DSCR", "BEP%"]
     widths = [24, 18, 22, 22, 22, 24, 20, 20]
     pdf.set_font("Helvetica", "B", 9)
@@ -338,7 +440,7 @@ def _write_fpdf_pdf(
 
     pdf.set_font("Helvetica", "", 9)
     pdf.set_text_color(31, 41, 55)
-    for y in financials["projections"]:
+    for y in cma_rows:
         row = [
             y["year"],
             f"{y['utilization_pct']:.0f}%",
@@ -353,20 +455,40 @@ def _write_fpdf_pdf(
             pdf.cell(w, 6, safe(val), border=1, align="R" if val != y["year"] else "L")
         pdf.ln()
 
-    pdf.ln(5)
-    pdf.set_font("Helvetica", "B", 12)
+    if cma_pkg and isinstance((cma_pkg.get("cma_model") or {}).get("stress_matrix"), list):
+        pdf.ln(3)
+        pdf.set_font("Helvetica", "B", 11.5)
+        pdf.set_text_color(30, 64, 175)
+        pdf.cell(0, 7, "5. Bank Stress Sensitivity & Working Capital Assessment", new_x="LMARGIN", new_y="NEXT")
+        f1 = (cma_pkg["cma_model"].get("form_1_limits") or {})
+        pdf.set_font("Helvetica", "", 8.8)
+        pdf.set_text_color(31, 41, 55)
+        pdf.cell(0, 5.2, safe(f"WC Method: {f1.get('wc_assessment_method', 'Nayak')} | CC Limit: INR {f1.get('working_capital_cc_cr', 0):.2f} Cr | TReDS Savings: INR {f1.get('treds_annual_savings_lakhs', 0):.2f} L/yr"), new_x="LMARGIN", new_y="NEXT")
+        for s in cma_pkg["cma_model"]["stress_matrix"]:
+            pdf.cell(0, 4.8, safe(f"- {s['scenario']}: Avg DSCR {s['avg_dscr']:.2f}x | Min DSCR {s['min_dscr']:.2f}x | Status: {s['verdict']}"), new_x="LMARGIN", new_y="NEXT")
+
+    pdf.ln(4)
+    pdf.set_font("Helvetica", "B", 11.5)
     pdf.set_text_color(30, 64, 175)
-    pdf.cell(0, 8, "3. Statutory & Advisory Notes", new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("Helvetica", "", 10)
+    pdf.cell(0, 8, "6. Supply Chain, Sustainability & Statutory Notes", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9.5)
     pdf.set_text_color(31, 41, 55)
     notes = str(session_context.get("notes") or "Prepared via UDYOG-OS MP Industrial Advisory Engine.")
-    pdf.multi_cell(0, 6, safe(notes))
+    if sup_sum.get("inbound_corridor") and sup_sum.get("outbound_corridor"):
+        inb = sup_sum["inbound_corridor"]
+        out = sup_sum["outbound_corridor"]
+        notes += f" Inbound ({inb.get('origin', 'Origin')}): {inb.get('distance_km', '-')} km; Outbound ({out.get('destination', 'Dest')}): {out.get('distance_km', '-')} km."
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(pdf.epw, 5.5, safe(notes), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
+    pdf.set_x(pdf.l_margin)
     pdf.multi_cell(
-        0,
-        6,
+        pdf.epw,
+        5.5,
         "Clearances routed via Invest MP Single Window (invest.mp.gov.in): MPIDC Land Allotment, "
         "MPPCB CTE/CTO, DIHS Factory Plan, MPPKVVCL HT Power, and Fire NOC.",
+        new_x="LMARGIN",
+        new_y="NEXT",
     )
     pdf.output(str(pdf_path))
 

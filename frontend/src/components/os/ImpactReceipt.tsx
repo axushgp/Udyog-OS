@@ -1,4 +1,4 @@
-import { AlertTriangle, BookOpen, CheckCircle2, Clock, IndianRupee, Loader2, ShieldCheck, TrendingUp } from "lucide-react";
+import { AlertTriangle, BookOpen, CheckCircle2, ChevronDown, Clock, IndianRupee, Loader2, ShieldCheck, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import type { ImpactReceiptData } from "../../lib/os";
 import { cn } from "../../lib/ui";
@@ -9,15 +9,18 @@ export function ImpactReceipt({
   loading = false,
   error = null,
   printStatic = false,
+  compact = false,
   className,
 }: {
   receipt?: ImpactReceiptData | null;
   loading?: boolean;
   error?: string | null;
   printStatic?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
   const [openSourceIdx, setOpenSourceIdx] = useState<number | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(!compact);
 
   if (loading && !receipt) {
     return (
@@ -80,11 +83,24 @@ export function ImpactReceipt({
             Capital, clearance speed &amp; bankability with dataset citations
           </span>
         </div>
-        {hasReadiness && (
-          <span className="tnum rounded-full border border-rule bg-paper px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
-            2036 Readiness {receipt.readiness_score}/100
-          </span>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {hasReadiness && (
+            <span className="tnum rounded-full border border-rule bg-paper px-2.5 py-0.5 font-mono text-[11px] font-semibold text-ink">
+              2036 Readiness {receipt.readiness_score}/100
+            </span>
+          )}
+          {compact && (receipt.estimates.length > 0 || receipt.sources.length > 0) && (
+            <button
+              type="button"
+              onClick={() => setDetailsOpen((v) => !v)}
+              aria-expanded={detailsOpen}
+              className="inline-flex items-center gap-1 rounded-full border border-rule bg-paper px-2.5 py-0.5 text-[11px] font-semibold text-ink-2 transition hover:border-brand hover:text-brand"
+            >
+              Assumptions &amp; Sources ({receipt.sources.length})
+              <ChevronDown className={cn("size-3 transition-transform", detailsOpen && "rotate-180")} aria-hidden />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Headline Metrics Grid (hides any tile whose real metric is null) */}
@@ -141,7 +157,7 @@ export function ImpactReceipt({
       )}
 
       {/* Labelled Estimates Section */}
-      {receipt.estimates.length > 0 && (
+      {detailsOpen && receipt.estimates.length > 0 && (
         <div className="mt-3 rounded-xl border border-amber/30 bg-amber-soft/35 px-3.5 py-2.5 print:bg-paper">
           <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-amber">
             <AlertTriangle className="size-3" aria-hidden /> Estimated, not verified (assumptions)
@@ -161,7 +177,7 @@ export function ImpactReceipt({
       )}
 
       {/* Sources Chips (clickable on screen, flat footnote list in printStatic / print mode) */}
-      {receipt.sources.length > 0 && (
+      {detailsOpen && receipt.sources.length > 0 && (
         <div className="mt-3 border-t border-rule/70 pt-2.5">
           <div className={cn("flex flex-wrap items-center gap-1.5", printStatic ? "print:hidden" : "")}>
             <span className="mr-1 inline-flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-wider text-muted">

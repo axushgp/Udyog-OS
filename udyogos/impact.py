@@ -8,13 +8,10 @@ Pure synchronous Python: never performs network calls and never raises on partia
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from .agents import dpr_agent
 from .data_loader import get_mp_data
-from .paths import MP_DATA_DIR
 
 
 def _to_float(val: Any) -> float | None:
@@ -34,15 +31,6 @@ def _to_int(val: Any) -> int | None:
     if num is None:
         return None
     return int(round(num))
-
-
-def _file_as_of(path: Path, fallback: str = "2025-04-01") -> str:
-    try:
-        if path.is_file():
-            return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).strftime("%Y-%m-%d")
-    except OSError:
-        pass
-    return fallback
 
 
 def _unwrap_analysis(workspace_analysis: Any) -> dict[str, Any]:
@@ -176,24 +164,27 @@ def build_impact_receipt(workspace_analysis: dict[str, Any]) -> dict[str, Any]:
                 }
             )
 
-        # 7. Verifiable data sources mapped to TOML files / policy metadata
+        # 7. Verifiable data sources mapped to TOML policy metadata (not filesystem mtime)
         analyzed_raw = str(analysis.get("analyzed_at") or "").strip()
-        analyzed_date = analyzed_raw[:10] if len(analyzed_raw) >= 10 else _file_as_of(Path(__file__))
+        analyzed_date = analyzed_raw[:10] if len(analyzed_raw) >= 10 else "2025-04-01"
         try:
-            sub_meta = (get_mp_data().subsidies or {}).get("meta") or {}
+            mp_data = get_mp_data()
+            sub_meta = (mp_data.subsidies or {}).get("meta") or {}
+            zones_meta = mp_data.zones_meta or {}
+            clearances_meta = mp_data.clearances_meta or {}
+            schemes_meta = (mp_data.central_schemes or {}).get("meta") or {}
         except Exception:
-            sub_meta = {}
-
-        subsidies_toml = MP_DATA_DIR / "subsidies.toml"
-        clearances_toml = MP_DATA_DIR / "clearances.toml"
-        zones_toml = MP_DATA_DIR / "zones.toml"
+            sub_meta, zones_meta, clearances_meta, schemes_meta = {}, {}, {}, {}
 
         policy_source = str(
             subsidy_card.get("policy_framework")
             or sub_meta.get("policy_name")
-            or "MP Industrial Promotion Policy (MPIPP) 2023-28"
+            or "MP MSME Development Policy 2025 & IPP 2025"
         )
-        policy_as_of = str(sub_meta.get("effective_from") or _file_as_of(subsidies_toml))
+        policy_as_of = str(sub_meta.get("as_of") or sub_meta.get("effective_from") or "2025-02-24")
+        zones_as_of = str(zones_meta.get("as_of") or "2025-04-01")
+        clearances_as_of = str(clearances_meta.get("as_of") or "2025-04-01")
+        schemes_as_of = str(schemes_meta.get("as_of") or "2025-04-01")
 
         sources: list[dict[str, str]] = []
         if subsidy_cr is not None:
@@ -211,7 +202,7 @@ def build_impact_receipt(workspace_analysis: dict[str, Any]) -> dict[str, Any]:
                     "metric": "Unoptimized District Subsidy Gap (₹ Cr)",
                     "source": f"{policy_source} vs. 3-District MPIDC Comparison",
                     "dataset": "data/mp/zones.toml + data/mp/subsidies.toml",
-                    "as_of": _file_as_of(zones_toml, policy_as_of),
+                    "as_of": max(zones_as_of, policy_as_of),
                 }
             )
         if days_saved is not None and days_parallel is not None and days_sequential is not None:
@@ -220,7 +211,16 @@ def build_impact_receipt(workspace_analysis: dict[str, Any]) -> dict[str, Any]:
                     "metric": "Statutory Clearance Days Saved",
                     "source": "MP Lok Seva Guarantee Act SLA & Invest MP Parallel Track A/B/C DAG",
                     "dataset": "data/mp/clearances.toml",
-                    "as_of": _file_as_of(clearances_toml),
+                    "as_of": clearances_as_of,
+                }
+            )
+        if isinstance(analysis.get("scheme_matches"), dict) and analysis["scheme_matches"].get("eligible_schemes"):
+            sources.append(
+                {
+                    "metric": "Central & MP Credit / CGTMSE Scheme Fit",
+                    "source": "MSME S.O. 1364(E), CGTMSE Rs 10 Cr & SIDBI / Udyam Kranti Rules",
+                    "dataset": "data/mp/central_schemes.toml",
+                    "as_of": schemes_as_of,
                 }
             )
         if irr_pct is not None or avg_dscr is not None or bankability_score is not None:

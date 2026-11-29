@@ -1,34 +1,43 @@
 import {
   ArrowLeft,
+  BadgeIndianRupee,
   CalendarCheck2,
   CheckCircle2,
   Download,
   Factory,
   FileArchive,
+  FileSpreadsheet,
   FileText,
+  Landmark,
   Loader2,
   MapPin,
   Printer,
   ShieldCheck,
+  TrendingUp,
   Truck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { Footer } from "../components/Shell";
 import { Mono } from "../components/bits";
 import { ImpactReceipt } from "../components/os/ImpactReceipt";
 import {
   briefPdfUrl,
+  cmaCsvUrl,
   formatInrCompact,
   getWorkspace,
   packetZipUrl,
+  prospectusPdfUrl,
   workspaceQrUrl,
   type WorkspaceDetail,
 } from "../lib/os";
+import { cn } from "../lib/ui";
 import { useTitle } from "../lib/useTitle";
 
 export default function ShareDossier() {
   const { wsId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeMode: "debt" | "investor" = searchParams.get("mode") === "investor" ? "investor" : "debt";
   const [workspace, setWorkspace] = useState<WorkspaceDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -107,19 +116,55 @@ export default function ShareDossier() {
           </Link>
 
           <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-full border border-rule bg-card p-1 text-xs font-semibold" role="group" aria-label="Dossier perspective">
+              <button
+                type="button"
+                onClick={() => setSearchParams({}, { replace: true })}
+                className={cn(
+                  "rounded-full px-3 py-1 transition-colors",
+                  activeMode === "debt" ? "bg-brand text-white" : "text-ink-2 hover:text-ink",
+                )}
+              >
+                <Landmark className="mr-1 inline size-3" aria-hidden /> Bank CMA
+              </button>
+              <button
+                type="button"
+                onClick={() => setSearchParams({ mode: "investor" }, { replace: true })}
+                className={cn(
+                  "rounded-full px-3 py-1 transition-colors",
+                  activeMode === "investor" ? "bg-ink text-paper" : "text-ink-2 hover:text-ink",
+                )}
+              >
+                <TrendingUp className="mr-1 inline size-3" aria-hidden /> Investor
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-4 py-2 text-xs font-semibold text-ink-2 hover:border-brand hover:text-brand"
             >
-              <Printer className="size-3.5" aria-hidden /> Print View
+              <Printer className="size-3.5" aria-hidden /> Print
             </button>
             <a
-              href={briefPdfUrl(workspace.id)}
+              href={prospectusPdfUrl(workspace.id, activeMode)}
               download
               className="inline-flex items-center gap-1.5 rounded-full border border-brand/35 bg-wash px-4 py-2 text-xs font-semibold text-brand hover:bg-brand hover:text-white"
             >
-              <FileText className="size-3.5" aria-hidden /> 1-Page Executive Brief (.pdf)
+              <FileText className="size-3.5" aria-hidden /> {activeMode === "investor" ? "Prospectus (.pdf)" : "CMA Package (.pdf)"}
+            </a>
+            <a
+              href={cmaCsvUrl(workspace.id)}
+              download
+              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-3.5 py-2 text-xs font-semibold text-ink-2 hover:border-brand hover:text-brand"
+            >
+              <FileSpreadsheet className="size-3.5 text-kept" aria-hidden /> CMA CSV
+            </a>
+            <a
+              href={briefPdfUrl(workspace.id)}
+              download
+              className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-3.5 py-2 text-xs font-semibold text-ink-2 hover:border-brand hover:text-brand"
+            >
+              <FileText className="size-3.5" aria-hidden /> 1-Page Brief
             </a>
             <a
               href={packetZipUrl(workspace.id)}
@@ -211,6 +256,80 @@ export default function ShareDossier() {
             </div>
           </dl>
         </section>
+
+        {/* Capital Stack, Schemes & CMA / Investor Mode Block */}
+        {snap.cma_model && snap.cost_of_project && snap.scheme_matches && (
+          <section className="surface rounded-[1.75rem] p-5 sm:p-6 print:shadow-none">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/80 pb-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <BadgeIndianRupee className="size-4 text-kept" aria-hidden />
+                {activeMode === "investor"
+                  ? "Investor Equity Cap-Table & Use of Funds"
+                  : "Bank Credit Appraisal (CMA I–VI), Covenants & Matched Schemes"}
+              </h2>
+              <span className="rounded-full bg-kept-soft px-2.5 py-0.5 text-[11px] font-semibold text-kept">
+                {snap.scheme_matches.msme_classification.msme_class} · {snap.cost_of_project.verification.quoted_pct}% RFQ-Quoted
+              </span>
+            </div>
+
+            {activeMode === "investor" && snap.investor_prospectus ? (
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Investor Equity Ask</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-brand">₹ {snap.investor_prospectus.investor_equity_cr.toFixed(2)} Cr</dd>
+                  <p className="text-[11px] text-muted">{snap.investor_prospectus.investor_dilution_pct}% equity</p>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Equity IRR ({snap.investor_prospectus.exit_ebitda_multiple_assumption}x Exit)</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-kept">{snap.investor_prospectus.equity_irr_pct.toFixed(2)}%</dd>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Yr-3 Pre-Tax RoCE</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-ink">{snap.investor_prospectus.roce_yr3_pct}%</dd>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Verified MP EFCI Base</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-ink">₹ {snap.cost_of_project.efci_eligible_cr.toFixed(2)} Cr</dd>
+                </div>
+              </dl>
+            ) : (
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Peak Working Capital CC</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-brand">₹ {snap.cma_model.form_1_limits.working_capital_cc_cr} Cr</dd>
+                  <p className="text-[10.5px] text-muted">{snap.cma_model.form_1_limits.wc_assessment_method}</p>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Min / Avg DSCR</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-kept">
+                    {snap.cma_model.covenants.min_dscr}x / {snap.cma_model.covenants.avg_dscr}x
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">Current Ratio / TOL-TNW</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-ink">
+                    {snap.cma_model.covenants.current_ratio_y1}x / {snap.cma_model.covenants.tol_tnw_y1}x
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-rule/80 bg-paper/55 p-3">
+                  <dt className="text-[11px] text-muted">CGTMSE Cover</dt>
+                  <dd className="tnum mt-1 font-mono text-lg font-bold text-ink">
+                    {snap.scheme_matches.cgtmse.guarantee_pct}%
+                  </dd>
+                  <p className="text-[10.5px] text-muted">₹{snap.scheme_matches.cgtmse.covered_loan_cr} Cr covered</p>
+                </div>
+              </dl>
+            )}
+
+            <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+              {snap.scheme_matches.eligible_schemes.slice(0, 5).map((sc) => (
+                <span key={sc.id} className="rounded-full border border-kept/30 bg-kept-soft/40 px-2.5 py-0.5 font-medium text-ink">
+                  ✓ {sc.name}
+                </span>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Arbitrage Summary */}
         {arb && (

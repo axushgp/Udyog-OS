@@ -392,14 +392,14 @@ export function OpsTab({
 
         <div className="space-y-4 p-5 sm:p-6">
           <form onSubmit={handleLogSubmit} className="space-y-2.5">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <input
                 type="text"
                 aria-label="Production line name"
                 value={lineName}
                 onChange={(e) => setLineName(e.target.value)}
                 placeholder="Line name"
-                className="h-10 w-36 rounded-xl border border-rule bg-paper/50 px-3 text-xs font-medium text-ink outline-none focus:border-brand"
+                className="h-10 w-full rounded-xl border border-rule bg-paper/50 px-3 text-xs font-medium text-ink outline-none focus:border-brand sm:w-36"
               />
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 <input

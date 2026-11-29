@@ -24,6 +24,10 @@
 #   nh_access           : string   - Nearest National Highway / Expressway connectivity
 #   special_features    : string[] - List of key infrastructure / policy highlights
 
+[meta]
+as_of = "2025-04-01"
+source = "MPIDC Land Bank & Industrial Parks Schedule"
+
 [[zone]]
 id = "pithampur-sector-1-2-3"
 name = "Pithampur Industrial Area (Sector 1, 2 & 3)"

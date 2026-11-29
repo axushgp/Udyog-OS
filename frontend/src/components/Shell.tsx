@@ -13,10 +13,11 @@ import { CORE_ZONES, ZONE_COLORS, parseZonesResponse, type IndustrialZone, type 
 const CATEGORIES: ZoneCategory[] = ["SEZ", "Established MIDC", "Upcoming"];
 
 const OS_APPS = [
-  { id: "arbitrage", label: "Site & Arbitrage Lab", note: "3-zone NPV debate, OSRM gravity & Panchayat check", to: "/os?tab=arbitrage" },
-  { id: "vault", label: "CAF & Document Vault", note: "1-click regulatory .zip packet, DPR & DPI schemas", to: "/os?tab=vault" },
-  { id: "procurement", label: "Procurement & RFQ Desk", note: "Tavily vendor search, RFQ ledger & AI quote parser", to: "/os?tab=procurement" },
-  { id: "ops", label: "Day-2 Autopilot & Tally", note: "Compliance calendar, radar, Hinglish log, Tally XML & TReDS", to: "/os?tab=ops" },
+  { id: "arbitrage", label: "Site & Arbitrage", note: "3-zone NPV debate, OSRM gravity & 2D Studio", to: "/os?tab=arbitrage" },
+  { id: "procurement", label: "Procurement & BOQ", note: "Tavily vendor search, RFQ ledger & quote AI", to: "/os?tab=procurement" },
+  { id: "capital", label: "Capital & Bankability", note: "5-bucket CapEx, MP/Central schemes, CMA & Prospectus", to: "/os?tab=capital" },
+  { id: "vault", label: "CAF & Document Vault", note: "4-PDF .zip packet, QR dossier & DPI schemas", to: "/os?tab=vault" },
+  { id: "ops", label: "Day-2 Ops & Tally", note: "Compliance filings, radar, Hinglish log, Tally & TReDS", to: "/os?tab=ops" },
 ];
 
 export function ZoneSearch({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {

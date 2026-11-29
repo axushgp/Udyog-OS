@@ -319,10 +319,18 @@ def calculate_subsidies(
     capex_cr: float,
     employment_count: int,
     investment_tier: str,
+    *,
+    efci_cr: float | None = None,
+    land_cost_cr: float | None = None,
+    plant_machinery_cr: float | None = None,
+    building_cr: float | None = None,
+    promoter_category: str = "General",
+    term_loan_cr: float | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Calculate eligible Madhya Pradesh state industrial subsidies and incentives."""
+    """Calculate eligible Madhya Pradesh 2025 policy subsidies using verified EFCI rules."""
     sub = get_mp_data().subsidies
     meta = sub.get("meta") or {}
+    efci_rules = sub.get("efci_rules") or {}
     dist_cats = sub.get("district_categories") or {}
     incentives_map = sub.get("incentives") or {}
 
@@ -351,80 +359,156 @@ def calculate_subsidies(
             multiplier = float(v)
             break
 
-    ipa_total_cr = round(capex_cr * (base_pct / 100.0) * multiplier, 2)
-    if cap_cr > 0:
-        ipa_total_cr = min(ipa_total_cr, cap_cr)
+    capex_val = max(float(capex_cr), 0.1)
+    est_land_cr = round(float(land_cost_cr) if land_cost_cr is not None else min(capex_val * 0.25, capex_val * 0.45), 2)
+    est_pm_cr = float(plant_machinery_cr) if plant_machinery_cr is not None else round(capex_val * 0.50, 2)
+    est_bldg_cr = float(building_cr) if building_cr is not None else round(capex_val * 0.22, 2)
+
+    is_pharma = "pharma" in sec_slug or "med" in sec_slug
+    bldg_cap_pct = float(
+        efci_rules.get("pharma_building_cap_pct_of_pm", 200.0)
+        if is_pharma
+        else efci_rules.get("building_cap_pct_of_pm", 100.0)
+    )
+    eligible_bldg_cr = min(est_bldg_cr, est_pm_cr * (bldg_cap_pct / 100.0))
+    computed_efci_cr = (
+        round(float(efci_cr), 2)
+        if efci_cr is not None
+        else round(max(capex_val * 0.40, est_pm_cr + eligible_bldg_cr), 2)
+    )
+
+    tier_l = investment_tier.strip().lower()
+    msme_pm_limit = float(efci_rules.get("msme_pm_max_cr", 50.0))
+    is_msme_policy = tier_l == "msme" and est_pm_cr <= msme_pm_limit
+    women_scst = any(tok in promoter_category.strip().lower() for tok in ("women", "sc", "st", "female"))
+
+    if is_msme_policy:
+        eff_ipa_pct = min(40.0, base_pct * multiplier)
+        if women_scst:
+            eff_ipa_pct = min(
+                float(efci_rules.get("msme_max_ipa_pct", 48.0)),
+                eff_ipa_pct + float(efci_rules.get("msme_women_scst_extra_pct", 8.0)),
+            )
+        ipa_total_cr = round(computed_efci_cr * (eff_ipa_pct / 100.0), 2)
+        if cap_cr > 0:
+            ipa_total_cr = min(ipa_total_cr, cap_cr)
+        policy_track = "MP MSME Development Policy 2025 (EFCI Assistance)"
+    else:
+        # MP IPP 2025 Large/Mega tapering BIPA: 40% down to 10% capped at Rs 200 Cr
+        taper = max(10.0, min(40.0, base_pct * multiplier - max(0.0, computed_efci_cr - 50.0) * 0.06))
+        eff_ipa_pct = round(taper, 1)
+        bipa_cap = float(efci_rules.get("large_bipa_cap_cr", 200.0))
+        ipa_total_cr = round(min(computed_efci_cr * (eff_ipa_pct / 100.0), bipa_cap), 2)
+        policy_track = "MP Industrial Promotion Policy 2025 (Tapering BIPA)"
 
     stamp_pct = float(sched.get("stamp_duty_exempt_pct") or 100.0)
-    stamp_duty_cr = round(capex_cr * 0.012 * (stamp_pct / 100.0), 2)
+    stamp_base_pct = float(efci_rules.get("stamp_duty_base_pct_of_land", 7.5)) / 100.0
+    stamp_duty_cr = round(est_land_cr * stamp_base_pct * (stamp_pct / 100.0), 2)
 
-    elec_pct = float(sched.get("electricity_tariff_reimburse_pct") or 15.0)
-    power_rebate_cr = round(min(capex_cr * 0.045 * (elec_pct / 15.0), 4.0), 2)
+    duty_years = int(sched.get("electricity_duty_exempt_years") or 5)
+    elec_pct = float(sched.get("electricity_tariff_reimburse_pct") or 50.0)
+    power_cap_pct = float(efci_rules.get("power_rebate_cap_pct_of_efci", 12.0)) / 100.0
+    # Model realistic industrial electricity duty exemption (~0.8% EFCI/yr * duty share) capped realistically.
+    raw_power_cr = computed_efci_cr * 0.008 * duty_years * (elec_pct / 100.0)
+    power_rebate_cr = round(min(raw_power_cr, computed_efci_cr * power_cap_pct, 4.0), 2)
 
-    emp_per_worker = float(sched.get("employment_subsidy_per_worker") or 15000.0)
-    emp_years = int(sched.get("employment_subsidy_duration_years") or 3)
-    emp_grant_cr = round((employment_count * emp_per_worker * emp_years) / 1e7, 2)
+    emp_per_worker = float(sched.get("employment_subsidy_per_worker") or 36000.0)
+    emp_years = int(sched.get("employment_subsidy_duration_years") or 5)
+    emp_cap_pct = float(efci_rules.get("employment_grant_cap_pct_of_efci", 12.0)) / 100.0
+    raw_emp_cr = (max(int(employment_count), 1) * emp_per_worker * emp_years) / 1e7
+    emp_grant_cr = round(min(raw_emp_cr, computed_efci_cr * emp_cap_pct), 2)
 
-    total_incentive_cr = round(ipa_total_cr + stamp_duty_cr + power_rebate_cr + emp_grant_cr, 2)
-    policy_name = str(meta.get("policy_name") or "MP Industrial Promotion Policy 2021 (Amended 2025)")
+    int_sub_pct = float(sched.get("interest_subsidy_pct") or 5.0)
+    int_years = int(sched.get("interest_subsidy_years") or 5)
+    tl_basis_cr = float(term_loan_cr) if term_loan_cr is not None else round(computed_efci_cr * 0.70, 2)
+    interest_sub_cr = (
+        round(min(tl_basis_cr * 0.55 * (int_sub_pct / 100.0) * int_years, computed_efci_cr * 0.10, 5.0), 2)
+        if tier_l != "mega"
+        else 0.0
+    )
+
+    total_incentive_cr = round(ipa_total_cr + stamp_duty_cr + power_rebate_cr + emp_grant_cr + interest_sub_cr, 2)
+    policy_name = str(meta.get("policy_name") or "MP MSME Development Policy 2025 & Industrial Promotion Policy (IPP) 2025")
 
     mega = sub.get("mega_project") or {}
-    boosters = [f"District category: {cat_key.replace('_', ' ').title()} (sector multiplier {multiplier:.2f}x)."]
-    if capex_cr >= float(mega.get("min_investment_cr") or 500.0) or investment_tier.lower() == "mega":
+    boosters = [
+        f"District tier: {cat_key.replace('_', ' ').title()} · EFCI ₹{computed_efci_cr:.2f} Cr (Land excluded, Civil capped at {bldg_cap_pct:.0f}% P&M).",
+        f"Sector multiplier {multiplier:.2f}x ({policy_track}).",
+    ]
+    if women_scst and is_msme_policy:
+        boosters.append("Includes +8% Women / SC-ST MSME Capital Assistance booster (up to 48% EFCI cap).")
+    if capex_val >= float(mega.get("min_investment_cr") or 100.0) or tier_l == "mega":
         if mega.get("custom_package_eligible"):
             boosters.append(
                 f"Eligible for bespoke Cabinet-approved Mega Project package (land rebate {mega.get('land_rebate_pct', 0)}%)."
             )
+
+    incentive_items = [
+        {
+            "id": "ipa",
+            "name": "Investment Promotion Assistance (IPA / BIPA on EFCI)",
+            "amount_cr": ipa_total_cr,
+            "disbursement_schedule": "7 equal annual installments post-commercial production",
+            "eligibility_basis": f"{eff_ipa_pct:.1f}% of Eligible Fixed Capital Investment (₹{computed_efci_cr:.2f} Cr EFCI)",
+        },
+        {
+            "id": "stamp_duty",
+            "name": f"{stamp_pct:.0f}% Stamp Duty & Registration Reimbursement",
+            "amount_cr": stamp_duty_cr,
+            "disbursement_schedule": "One-time post land allotment & lease deed execution",
+            "eligibility_basis": f"Computed on ₹{est_land_cr:.2f} Cr land allotment (7.5% base MP stamp/reg)",
+        },
+        {
+            "id": "power_rebate",
+            "name": "Electricity Duty Exemption & HT Rebate",
+            "amount_cr": power_rebate_cr,
+            "disbursement_schedule": f"Monthly energy bill adjustment ({duty_years} yrs)",
+            "eligibility_basis": f"{elec_pct:.0f}% duty exemption for {duty_years} yrs (capped at 12% EFCI)",
+        },
+        {
+            "id": "employment_grant",
+            "name": "MP Domicile Employment & Skill Training Grant",
+            "amount_cr": emp_grant_cr,
+            "disbursement_schedule": f"Annual reimbursement over {emp_years} years",
+            "eligibility_basis": f"INR {emp_per_worker:,.0f}/worker/yr for {employment_count} staff (capped at 12% EFCI)",
+        },
+    ]
+    if interest_sub_cr > 0:
+        incentive_items.append(
+            {
+                "id": "interest_subvention",
+                "name": f"{int_sub_pct:.0f}% Term Loan Interest Subvention",
+                "amount_cr": interest_sub_cr,
+                "disbursement_schedule": f"Annual bank interest reimbursement over {int_years} years",
+                "eligibility_basis": f"{int_sub_pct:.0f}% p.a. on reducing term-loan balance (capped at 10% EFCI / ₹5 Cr)",
+            }
+        )
 
     card = {
         "kind": "subsidy_breakdown",
         "inputs": {
             "district": district,
             "sector": sector,
-            "capex_cr": capex_cr,
+            "capex_cr": capex_val,
             "employment_count": employment_count,
             "investment_tier": investment_tier,
+            "promoter_category": promoter_category,
         },
         "policy_framework": policy_name,
+        "policy_track": policy_track,
+        "efci_cr": computed_efci_cr,
         "total_incentive_cr": total_incentive_cr,
-        "effective_capex_reduction_pct": round((total_incentive_cr / max(capex_cr, 0.01)) * 100.0, 1),
-        "incentive_items": [
-            {
-                "id": "ipa",
-                "name": "Investment Promotion Assistance (IPA)",
-                "amount_cr": ipa_total_cr,
-                "disbursement_schedule": "7 equal annual installments post-commercial production",
-                "eligibility_basis": f"{base_pct}% of eligible fixed capital x {multiplier:.2f} sector multiplier",
-            },
-            {
-                "id": "stamp_duty",
-                "name": f"{stamp_pct:.0f}% Stamp Duty & Registration Reimbursement",
-                "amount_cr": stamp_duty_cr,
-                "disbursement_schedule": "One-time post land allotment & lease deed execution",
-                "eligibility_basis": "MPIDC Industrial Area lease/sale deed exemption",
-            },
-            {
-                "id": "power_rebate",
-                "name": "HT Power Tariff Rebate & Duty Exemption",
-                "amount_cr": power_rebate_cr,
-                "disbursement_schedule": "Monthly energy bill adjustment",
-                "eligibility_basis": f"{elec_pct:.0f}% tariff rebate + {sched.get('electricity_duty_exempt_years', 5)} yr duty exemption",
-            },
-            {
-                "id": "employment_grant",
-                "name": "MP Domicile Employment & Skill Training Grant",
-                "amount_cr": emp_grant_cr,
-                "disbursement_schedule": f"Annual reimbursement over {emp_years} years",
-                "eligibility_basis": f"INR {emp_per_worker:,.0f}/worker/year for {employment_count} staff",
-            },
-        ],
+        "effective_capex_reduction_pct": round((total_incentive_cr / max(capex_val, 0.01)) * 100.0, 1),
+        "incentive_items": incentive_items,
         "special_sector_boosters": boosters,
     }
     summary = {
         "policy_framework": policy_name,
+        "policy_track": policy_track,
+        "efci_cr": computed_efci_cr,
         "total_incentive_cr": total_incentive_cr,
         "effective_capex_reduction_pct": card["effective_capex_reduction_pct"],
-        "capex_cr": capex_cr,
+        "capex_cr": capex_val,
     }
     return card, summary
 

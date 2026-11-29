@@ -1,8 +1,8 @@
-import { Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileArchive, FileText, Loader2, QrCode, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileArchive, FileSpreadsheet, FileText, Loader2, QrCode, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
 import { apiUrl } from "../../lib/api";
-import { briefPdfUrl, fetchDpiSchemas, packetZipUrl, shareDossierPath, workspaceQrUrl, type DPISchemasResult, type WorkspaceDetail } from "../../lib/os";
+import { briefPdfUrl, cmaCsvUrl, fetchDpiSchemas, packetZipUrl, prospectusPdfUrl, shareDossierPath, workspaceQrUrl, type DPISchemasResult, type WorkspaceDetail } from "../../lib/os";
 import { cn } from "../../lib/ui";
 import { Mono } from "../bits";
 import { ClearancePipelineCard, PollutionAssessmentCard } from "../mp-cards";
@@ -130,6 +130,27 @@ export function VaultTab({
                 className="inline-flex items-center gap-1.5 rounded-full border border-brand/35 bg-wash px-4 py-2 text-xs font-semibold text-brand transition hover:bg-brand hover:text-white"
               >
                 <QrCode className="size-3.5" aria-hidden /> Executive Brief + QR (.pdf)
+              </a>
+              <a
+                href={prospectusPdfUrl(workspace.id, "debt")}
+                download
+                className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-3.5 py-2 text-xs font-semibold text-ink-2 transition hover:border-brand hover:text-brand"
+              >
+                <FileText className="size-3.5 text-brand" aria-hidden /> Bank CMA (.pdf)
+              </a>
+              <a
+                href={prospectusPdfUrl(workspace.id, "investor")}
+                download
+                className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-3.5 py-2 text-xs font-semibold text-ink-2 transition hover:border-brand hover:text-brand"
+              >
+                <FileText className="size-3.5 text-kept" aria-hidden /> Investor Prospectus (.pdf)
+              </a>
+              <a
+                href={cmaCsvUrl(workspace.id)}
+                download
+                className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card px-3.5 py-2 text-xs font-semibold text-ink-2 transition hover:border-brand hover:text-brand"
+              >
+                <FileSpreadsheet className="size-3.5 text-kept" aria-hidden /> CMA CSV
               </a>
               <button
                 type="button"
