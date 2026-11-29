@@ -1,8 +1,8 @@
 import type { Layer } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { GeoJsonLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { ArcLayer, GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react";
-import { ArrowRight, Factory, MessageCircleQuestion, WifiOff, X } from "lucide-react";
+import { ArrowRight, Box, Factory, MessageCircleQuestion, Route, WifiOff, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import MapGL, { NavigationControl, useControl, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
@@ -10,16 +10,24 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 import { Link, useSearchParams } from "react-router";
 import { CountUp } from "../components/bits";
 import { apiUrl } from "../lib/api";
+import { listWorkspaces, type WorkspaceSummary } from "../lib/os";
 import { cn } from "../lib/ui";
 import { useTitle } from "../lib/useTitle";
 import {
+  CORE_LOGISTICS_NODES,
   CORE_ZONES,
+  NATIONAL_FREIGHT_HUBS,
   ZONE_COLORS,
   ZONE_RGB,
+  buildFactoryTwin3D,
+  parseLogisticsResponse,
   parseZonesResponse,
   resolveZoneId,
   zonesToGeoJSON,
+  type FactoryTwinBlock,
+  type FreightHub,
   type IndustrialZone,
+  type LogisticsNode,
   type ZoneCategory,
   type ZoneFeature,
 } from "../lib/zones";
@@ -131,6 +139,27 @@ function useWide(): boolean {
 
 const PEEK = 212;
 
+interface CorridorArc {
+  id: string;
+  label: string;
+  kind: "icd" | "inbound" | "outbound";
+  source: [number, number];
+  target: [number, number];
+  sourceColor: [number, number, number, number];
+  targetColor: [number, number, number, number];
+  detail: string;
+}
+
+function approxKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const r = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return Math.round(2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(Math.max(0, 1 - a))));
+}
+
 export default function MapPage() {
   const reduce = useReducedMotion();
   const wide = useWide();
@@ -142,6 +171,11 @@ export default function MapPage() {
 
   const [height, setHeight] = useState(0);
   const [zones, setZones] = useState<IndustrialZone[]>(CORE_ZONES);
+  const [logisticsNodes, setLogisticsNodes] = useState<LogisticsNode[]>(CORE_LOGISTICS_NODES);
+  const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [twinWsId, setTwinWsId] = useState<string>("");
+  const [showCorridors, setShowCorridors] = useState(true);
+  const [showTwin3D, setShowTwin3D] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
   const [filter, setFilter] = useState<Filter>("all");
   const [selected, setSelected] = useState<IndustrialZone | null>(null);
@@ -171,6 +205,22 @@ export default function MapPage() {
           setUsingFallback(true);
         }
       });
+    fetch(apiUrl("/api/logistics"))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((payload) => {
+        if (!cancelled) setLogisticsNodes(parseLogisticsResponse(payload));
+      })
+      .catch(() => {
+        if (!cancelled) setLogisticsNodes(CORE_LOGISTICS_NODES);
+      });
+    listWorkspaces()
+      .then((list) => {
+        if (!cancelled && list.length > 0) {
+          setWorkspaces(list);
+          setTwinWsId((prev) => prev || list[0].id);
+        }
+      })
+      .catch(() => { /* fallback plant profile used when API offline */ });
     return () => { cancelled = true; };
   }, []);
 
@@ -197,32 +247,153 @@ export default function MapPage() {
 
   const geojson = useMemo(() => zonesToGeoJSON(shown), [shown]);
 
+  const anchorZone = selected ?? shown[0] ?? zones[0];
+  const corridorArcs = useMemo<CorridorArc[]>(() => {
+    if (!showCorridors || !anchorZone) return [];
+    const zonePt: [number, number] = [anchorZone.lng, anchorZone.lat];
+    const nearestLocal = [...logisticsNodes]
+      .sort((a, b) => approxKm(anchorZone.lat, anchorZone.lng, a.lat, a.lng) - approxKm(anchorZone.lat, anchorZone.lng, b.lat, b.lng))
+      .slice(0, 3);
+    const localArcs: CorridorArc[] = nearestLocal.map((node) => ({
+      id: `arc-local-${node.id}`,
+      label: `${anchorZone.district} ↔ ${node.name}`,
+      kind: "icd",
+      source: zonePt,
+      target: [node.lng, node.lat],
+      sourceColor: [90, 63, 192, 235],
+      targetColor: [123, 95, 224, 235],
+      detail: `${node.type} Multimodal Link · ~${approxKm(anchorZone.lat, anchorZone.lng, node.lat, node.lng)} km straight-line`,
+    }));
+    const nationalArcs: CorridorArc[] = NATIONAL_FREIGHT_HUBS.map((hub) => {
+      const isInbound = hub.role === "inbound";
+      return {
+        id: `arc-nat-${hub.id}`,
+        label: isInbound ? `${hub.name} → ${anchorZone.name}` : `${anchorZone.name} → ${hub.name}`,
+        kind: hub.role,
+        source: isInbound ? [hub.lng, hub.lat] : zonePt,
+        target: isInbound ? zonePt : [hub.lng, hub.lat],
+        sourceColor: isInbound ? [217, 119, 6, 220] : [90, 63, 192, 225],
+        targetColor: isInbound ? [255, 179, 26, 235] : [10, 116, 73, 235],
+        detail: `${hub.corridorNote} (~${approxKm(anchorZone.lat, anchorZone.lng, hub.lat, hub.lng)} km air)`,
+      };
+    });
+    return [...localArcs, ...nationalArcs];
+  }, [showCorridors, anchorZone, logisticsNodes]);
+
+  const activePlant = useMemo(
+    () => workspaces.find((w) => w.id === twinWsId) ?? workspaces[0],
+    [workspaces, twinWsId],
+  );
+
+  const twinBlocks = useMemo<FactoryTwinBlock[]>(() => {
+    if (!showTwin3D || !anchorZone) return [];
+    return buildFactoryTwin3D(anchorZone, activePlant);
+  }, [showTwin3D, anchorZone, activePlant]);
+
   const pad = (card: boolean) =>
     wide
       ? { left: 420, right: card ? 460 : 60, top: 60, bottom: 60 }
       : { top: 70, left: 30, right: 30, bottom: card ? 330 : PEEK + 30 };
 
-  function selectZone(zone: IndustrialZone) {
-    setSelected(zone);
-    setExpanded(false);
-    const view = { center: [zone.lng, zone.lat] as [number, number], zoom: 11.8, pitch: 35, padding: pad(true) };
+  function flyToZone(zone: IndustrialZone, zoom3D: boolean) {
+    const view = zoom3D
+      ? { center: [zone.lng, zone.lat] as [number, number], zoom: 15.6, pitch: 54, bearing: -24, padding: pad(true) }
+      : { center: [zone.lng, zone.lat] as [number, number], zoom: 11.8, pitch: 35, bearing: 0, padding: pad(true) };
     if (reduce) mapRef.current?.jumpTo(view);
     else mapRef.current?.flyTo({ ...view, duration: 1400, curve: 1.5 });
   }
 
-  // Deep-link support: /map?zone=pithampur-pharma-sez or /map?zone=MPIDC-PTH-SEC3
+  function selectZone(zone: IndustrialZone, forceTwin?: boolean) {
+    setSelected(zone);
+    setExpanded(false);
+    const use3D = forceTwin ?? showTwin3D;
+    if (forceTwin !== undefined) setShowTwin3D(forceTwin);
+    flyToZone(zone, use3D);
+  }
+
+  function toggleTwin3D() {
+    const next = !showTwin3D;
+    const target = selected ?? shown[0] ?? zones[0];
+    setShowTwin3D(next);
+    if (target) {
+      if (!selected) setSelected(target);
+      setExpanded(false);
+      flyToZone(target, next);
+    }
+  }
+
+  // Deep-link support: /map?zone=pithampur-pharma-sez&ws=ws-pharma-pithampur&twin=1
   useEffect(() => {
     const targetId = searchParams.get("zone");
-    if (!targetId) return;
+    const wsParam = searchParams.get("ws");
+    const twinParam = searchParams.get("twin") === "1";
+    if (wsParam) setTwinWsId(wsParam);
+    if (!targetId) {
+      if (twinParam) {
+        const fallbackZone = selected ?? zones[0];
+        if (fallbackZone) selectZone(fallbackZone, true);
+        setSearchParams({}, { replace: true });
+      }
+      return;
+    }
     const match = resolveZoneId(zones, targetId);
     if (match) {
-      selectZone(match);
+      selectZone(match, twinParam ? true : undefined);
       setSearchParams({}, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zones, searchParams]);
 
   const layers: Layer[] = useMemo(() => [
+    ...(showCorridors
+      ? [
+          new ArcLayer<CorridorArc>({
+            id: "mp-corridor-arcs",
+            data: corridorArcs,
+            pickable: true,
+            getSourcePosition: (d) => d.source,
+            getTargetPosition: (d) => d.target,
+            getSourceColor: (d) => d.sourceColor,
+            getTargetColor: (d) => d.targetColor,
+            getWidth: (d) => (d.kind === "icd" ? 3 : 2.5),
+            getHeight: (d) => (d.kind === "icd" ? 0.35 : 0.45),
+            greatCircle: true,
+          }),
+          new ScatterplotLayer<LogisticsNode>({
+            id: "mp-logistics-nodes",
+            data: logisticsNodes,
+            pickable: true,
+            radiusUnits: "pixels",
+            getPosition: (n) => [n.lng, n.lat],
+            getRadius: 6,
+            getFillColor: (n) =>
+              n.type === "ICD"
+                ? [90, 63, 192, 235]
+                : n.type === "Expressway"
+                  ? [217, 119, 6, 235]
+                  : n.type === "Rail"
+                    ? [10, 116, 73, 235]
+                    : [63, 53, 85, 220],
+            stroked: true,
+            getLineColor: [255, 253, 249, 255],
+            getLineWidth: 1.5,
+            lineWidthUnits: "pixels",
+          }),
+          new ScatterplotLayer<FreightHub>({
+            id: "mp-freight-hubs",
+            data: NATIONAL_FREIGHT_HUBS,
+            pickable: true,
+            radiusUnits: "pixels",
+            getPosition: (h) => [h.lng, h.lat],
+            getRadius: 7.5,
+            getFillColor: (h) => (h.role === "inbound" ? [217, 119, 6, 235] : [10, 116, 73, 235]),
+            stroked: true,
+            getLineColor: [255, 253, 249, 255],
+            getLineWidth: 2,
+            lineWidthUnits: "pixels",
+          }),
+        ]
+      : []),
     new GeoJsonLayer<ZoneFeature["properties"]>({
       id: "mp-industrial-zones",
       data: geojson as unknown as ConstructorParameters<typeof GeoJsonLayer>[0]["data"],
@@ -257,8 +428,29 @@ export default function MapPage() {
       getLineWidth: 3,
       pickable: false,
     }),
+    ...(showTwin3D
+      ? [
+          new PolygonLayer<FactoryTwinBlock>({
+            id: "mp-3d-factory-twin",
+            data: twinBlocks,
+            pickable: true,
+            extruded: true,
+            stroked: true,
+            filled: true,
+            wireframe: false,
+            material: true,
+            getPolygon: (b) => b.polygon,
+            getElevation: (b) => b.elevationM,
+            getFillColor: (b) => b.fillColor,
+            getLineColor: (b) => b.lineColor,
+            lineWidthMinPixels: 1,
+            autoHighlight: true,
+            highlightColor: [255, 179, 26, 200],
+          }),
+        ]
+      : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [geojson, selected, colors, zones]);
+  ], [geojson, selected, colors, zones, showCorridors, corridorArcs, logisticsNodes, showTwin3D, twinBlocks]);
 
   const ready = !!base || tilesFailed;
   useEffect(() => {
@@ -314,14 +506,92 @@ export default function MapPage() {
           );
         })}
       </div>
-      <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] leading-tight text-ink-2" aria-label="Zone legend">
-        {CATEGORIES.map((cat) => (
-          <li key={cat} className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: ZONE_COLORS[cat] }} aria-hidden />
-            <span>{cat}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[11px] leading-tight text-ink-2" aria-label="Zone legend">
+          {CATEGORIES.map((cat) => (
+            <li key={cat} className="flex items-center gap-1.5">
+              <span className="size-2.5 rounded-full" style={{ backgroundColor: ZONE_COLORS[cat] }} aria-hidden />
+              <span>{cat}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowCorridors((v) => !v)}
+            aria-pressed={showCorridors}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+              showCorridors
+                ? "border-brand/40 bg-wash text-brand"
+                : "border-rule bg-paper-2/70 text-ink-2 hover:text-ink",
+            )}
+          >
+            <Route className="size-3" aria-hidden />
+            {showCorridors ? "Corridors: ON" : "Corridors"}
+          </button>
+          <button
+            type="button"
+            onClick={toggleTwin3D}
+            aria-pressed={showTwin3D}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+              showTwin3D
+                ? "border-kept bg-kept text-white"
+                : "border-rule bg-paper-2/70 text-ink-2 hover:text-ink",
+            )}
+          >
+            <Box className="size-3" aria-hidden />
+            {showTwin3D ? "3D Plant Twin: ON" : "3D Plant Twin"}
+          </button>
+        </div>
+      </div>
+      {showTwin3D && (
+        <div className="mt-2.5 rounded-xl border border-kept/30 bg-kept-soft/35 p-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-kept">3D Extruded Parcel Twin</span>
+            <span className="font-mono text-ink-2">
+              {activePlant ? `${activePlant.acres} ac · ₹${activePlant.capex_cr} Cr` : "5 ac · ₹20 Cr"}
+            </span>
+          </div>
+          {workspaces.length > 0 && (
+            <select
+              aria-label="Select plant workspace for 3D Twin"
+              value={activePlant?.id ?? ""}
+              onChange={(e) => setTwinWsId(e.target.value)}
+              className="mt-1.5 h-8 w-full truncate rounded-lg border border-rule bg-card px-2.5 text-[11px] font-medium text-ink outline-none focus:border-brand"
+            >
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} ({w.acres} ac · {w.sector})
+                </option>
+              ))}
+            </select>
+          )}
+          {activePlant && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+              <span className="text-muted">
+                {activePlant.snapshot?.custom_blueprint?.blocks?.length
+                  ? `Custom layout (${activePlant.snapshot.custom_blueprint.blocks.length} blocks)`
+                  : "Auto-sized default layout"}
+              </span>
+              <Link
+                to={`/os?ws=${encodeURIComponent(activePlant.id)}&tab=arbitrage`}
+                className="font-semibold text-brand hover:underline"
+              >
+                Customize in Studio →
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+      {showCorridors && (
+        <p className="mt-2 text-[10.5px] leading-snug text-muted">
+          Arcs show {anchorZone?.district ?? "MP"} freight corridors: <span className="font-semibold text-brand">ICD/Rail</span>,{" "}
+          <span className="font-semibold text-[#b45309]">Inbound (Ankleshwar/Pune)</span>,{" "}
+          <span className="font-semibold text-kept">Outbound (JNPT/NCR)</span>.
+        </p>
+      )}
     </>
   );
 
@@ -347,7 +617,7 @@ export default function MapPage() {
   const card = selected && (
     <motion.div key={selected.id} initial={reduce ? false : { opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 24, scale: 0.98 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} role="dialog" aria-label={selected.name}
-      className="glass absolute z-20 rounded-[1.75rem] border border-rule/70 p-5 shadow-[var(--shadow-float)] md:bottom-6 md:right-6 md:w-[410px] max-md:inset-x-3 max-md:bottom-3">
+      className="glass absolute z-20 max-h-[calc(100%-9.5rem)] overflow-y-auto overscroll-contain rounded-[1.75rem] border border-rule/70 p-5 shadow-[var(--shadow-float)] md:bottom-12 md:right-4 md:max-h-[calc(100%-10.5rem)] md:w-[min(410px,calc(100%-26.75rem))] max-md:inset-x-3 max-md:bottom-12">
       <button type="button" onClick={() => setSelected(null)} className="absolute right-3.5 top-3.5 grid size-8 place-items-center rounded-full text-muted transition hover:bg-paper-2 hover:text-ink" aria-label="Close">
         <X className="size-4" />
       </button>
@@ -370,12 +640,23 @@ export default function MapPage() {
         <dd className="text-ink-2">{selected.cetpStatus}</dd>
       </dl>
       <div className="mt-4 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={toggleTwin3D}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition",
+            showTwin3D ? "bg-kept text-white" : "bg-ink text-paper hover:bg-brand",
+          )}
+        >
+          <Box className="size-3.5" aria-hidden />
+          {showTwin3D ? "Exit 3D Twin" : "Zoom to 3D Twin"}
+        </button>
         <Link to={`/?q=${encodeURIComponent(`Evaluate ${selected.name} (${selected.district}) for land, MPIPP subsidies, and Lok Seva clearances`)}`}
-          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-paper shadow-sm transition hover:brightness-110">
-          <MessageCircleQuestion className="size-4" /> Ask UDYOG-OS
+          className="inline-flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-semibold text-paper shadow-sm transition hover:brightness-110">
+          <MessageCircleQuestion className="size-3.5" /> Ask UDYOG-OS
         </Link>
-        <Link to="/zones" className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card/70 px-4 py-2 text-sm font-semibold text-ink transition hover:border-ink-2">
-          <Factory className="size-4" /> All zones <ArrowRight className="size-3.5" />
+        <Link to="/zones" className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-card/70 px-3.5 py-2 text-xs font-semibold text-ink transition hover:border-ink-2">
+          <Factory className="size-3.5" /> All zones <ArrowRight className="size-3" />
         </Link>
       </div>
     </motion.div>
@@ -397,19 +678,35 @@ export default function MapPage() {
             onError={() => setTilesFailed(true)}
             onData={(e) => { if (e.dataType === "source" && "isSourceLoaded" in e && e.isSourceLoaded) setTilesFailed(false); }}
           >
-            <NavigationControl position={wide ? "bottom-right" : "top-right"} />
+            <NavigationControl position="top-right" />
             <DeckOverlay
               overlayRef={overlayRef}
               layers={layers}
-              getTooltip={({ object }: { object?: ZoneFeature }) => {
-                if (!object?.properties) return null;
-                const p = object.properties;
-                const text = [
-                  `${p.name} (${p.category})`,
-                  `Sector: ${p.dominantSector}`,
-                  `Available: ${p.availableArea} · Rate: ${p.landRateRange}`,
-                  `CETP: ${p.cetpStatus}`,
-                ].join("\n");
+              getTooltip={({ object, layer }: { object?: unknown; layer?: { id?: string } | null }) => {
+                if (!object || typeof object !== "object") return null;
+                let text = "";
+                if (layer?.id === "mp-3d-factory-twin") {
+                  const blk = object as FactoryTwinBlock;
+                  text = `${blk.title} (${blk.elevationM}m)\n${blk.areaSqm.toLocaleString("en-IN")} sq.m · ${blk.spec}`;
+                } else if (layer?.id === "mp-corridor-arcs") {
+                  const arc = object as CorridorArc;
+                  text = `${arc.label}\n${arc.detail}`;
+                } else if (layer?.id === "mp-logistics-nodes") {
+                  const node = object as LogisticsNode;
+                  text = `${node.name} (${node.type})\n${node.notes}`;
+                } else if (layer?.id === "mp-freight-hubs") {
+                  const hub = object as FreightHub;
+                  text = `${hub.name}\n${hub.corridorNote}`;
+                } else if ("properties" in object && (object as ZoneFeature).properties) {
+                  const p = (object as ZoneFeature).properties;
+                  text = [
+                    `${p.name} (${p.category})`,
+                    `Sector: ${p.dominantSector}`,
+                    `Available: ${p.availableArea} · Rate: ${p.landRateRange}`,
+                    `CETP: ${p.cetpStatus}`,
+                  ].join("\n");
+                }
+                if (!text) return null;
                 return {
                   text,
                   className: "deck-tooltip",
@@ -433,7 +730,7 @@ export default function MapPage() {
       )}
 
       {tilesFailed && (
-        <p role="status" className="glass absolute right-3 top-3 z-10 flex max-w-xs items-start gap-2 rounded-2xl border border-rule/70 px-4 py-3 text-sm text-ink-2 shadow-[var(--shadow-soft)] max-md:left-3 max-md:right-14 max-md:max-w-none">
+        <p role="status" className="glass absolute right-14 top-3 z-10 flex max-w-xs items-start gap-2 rounded-2xl border border-rule/70 px-4 py-3 text-sm text-ink-2 shadow-[var(--shadow-soft)] max-md:left-3 max-md:max-w-none">
           <WifiOff className="mt-0.5 size-4 shrink-0 text-broken" aria-hidden />
           Base map tiles are offline. Industrial zone markers and details remain active.
         </p>

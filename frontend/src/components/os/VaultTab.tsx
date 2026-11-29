@@ -1,7 +1,8 @@
-import { Check, ChevronDown, ChevronRight, Code2, Copy, Download, FileArchive, FileText, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Code2, Copy, Download, ExternalLink, FileArchive, FileText, Loader2, QrCode, RefreshCw, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { apiUrl } from "../../lib/api";
-import { fetchDpiSchemas, packetZipUrl, type DPISchemasResult, type WorkspaceDetail } from "../../lib/os";
+import { briefPdfUrl, fetchDpiSchemas, packetZipUrl, shareDossierPath, workspaceQrUrl, type DPISchemasResult, type WorkspaceDetail } from "../../lib/os";
 import { cn } from "../../lib/ui";
 import { Mono } from "../bits";
 import { ClearancePipelineCard, PollutionAssessmentCard } from "../mp-cards";
@@ -49,6 +50,7 @@ export function VaultTab({
   const [dpiError, setDpiError] = useState<string | null>(null);
   const [activeSchemaKey, setActiveSchemaKey] = useState<string | null>(null);
   const [copiedSchema, setCopiedSchema] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
 
   const dpr = workspace.snapshot?.dpr_ready;
   const clearance = workspace.snapshot?.clearance_pipeline;
@@ -89,8 +91,68 @@ export function VaultTab({
     }
   };
 
+  const sharePath = shareDossierPath(workspace.id);
+  const copyShareUrl = () => {
+    const fullUrl = `${window.location.origin}${sharePath}`;
+    try {
+      navigator.clipboard.writeText(fullUrl).then(() => {
+        setCopiedShare(true);
+        setTimeout(() => setCopiedShare(false), 1800);
+      });
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+
   return (
     <div className="space-y-6">
+      {/* Shareable Banker & Investor Dossier + QR Verification (prominent above the fold) */}
+      <section className="surface rounded-[1.5rem] p-5 sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand">
+              <QrCode className="size-3.5" aria-hidden /> Shareable Banker &amp; Investor Dossier
+            </p>
+            <h3 className="serif mt-1.5 text-xl text-ink">QR-Verified Read-Only Dossier Link</h3>
+            <p className="mt-1 text-sm text-ink-2">
+              Share a live read-only financial &amp; site summary with bankers, MPIDC nodal officers, or summit judges—scannable directly from the 1-page Executive Brief PDF.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <Link
+                to={sharePath}
+                className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-paper transition hover:bg-brand"
+              >
+                Open Shareable Dossier <ExternalLink className="size-3.5" aria-hidden />
+              </Link>
+              <a
+                href={briefPdfUrl(workspace.id)}
+                download
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/35 bg-wash px-4 py-2 text-xs font-semibold text-brand transition hover:bg-brand hover:text-white"
+              >
+                <QrCode className="size-3.5" aria-hidden /> Executive Brief + QR (.pdf)
+              </a>
+              <button
+                type="button"
+                onClick={copyShareUrl}
+                className="inline-flex items-center gap-1.5 rounded-full border border-rule bg-paper px-4 py-2 text-xs font-semibold text-ink-2 transition hover:border-brand hover:text-brand"
+              >
+                {copiedShare ? <Check className="size-3.5 text-kept" /> : <Copy className="size-3.5" />}
+                {copiedShare ? "Copied Share URL" : "Copy Share URL"}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-center rounded-2xl border border-rule bg-paper/55 p-3">
+            <img
+              src={workspaceQrUrl(workspace.id)}
+              alt={`QR code for ${workspace.name} shareable dossier`}
+              className="size-24 rounded-xl border border-rule/80 bg-card p-1"
+            />
+            <Mono className="mt-1.5 text-[10px] text-muted">{workspace.id}</Mono>
+          </div>
+        </div>
+      </section>
+
       {/* Primary CTA Card: 1-Click Regulatory Submission Bundle (.zip) */}
       <section className="surface overflow-hidden rounded-[1.75rem]">
         <div className="border-b border-rule/80 bg-gradient-to-br from-wash/60 via-card to-pop-soft/35 p-5 sm:p-7">
@@ -113,6 +175,13 @@ export function VaultTab({
                 className="inline-flex items-center gap-2 rounded-full bg-brand px-5 py-3 text-sm font-semibold text-white shadow-[0_8px_20px_-6px_rgb(90_63_192/0.55)] transition hover:bg-brand-2"
               >
                 <Download className="size-4" aria-hidden /> Download Bundle (.zip)
+              </a>
+              <a
+                href={briefPdfUrl(workspace.id)}
+                download
+                className="inline-flex items-center gap-2 rounded-full border border-brand/35 bg-card px-4 py-3 text-xs font-semibold text-brand transition hover:bg-brand hover:text-white"
+              >
+                <QrCode className="size-4" aria-hidden /> Executive Brief + QR (.pdf)
               </a>
               {dpr?.download_url ? (
                 <a

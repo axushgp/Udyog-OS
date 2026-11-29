@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import __version__, chat, db, llm, mp_tools, voice
+from . import __version__, chat, db, impact, llm, mp_tools, qr, voice
 from .agents import arbitrage_agent, dpr_agent, ops_agent, packet_agent, procurement_agent
 from .data_loader import get_mp_data, warm_cache
 from .live import is_tavily_configured
@@ -108,7 +108,7 @@ if origins := [o.strip() for o in os.getenv("UDYOGOS_CORS", "*").split(",") if o
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization", "X-Audio-Mime", "X-Voice-Mode"],
     )
 
@@ -136,7 +136,7 @@ class WorkspaceCreate(BaseModel):
     name: str = ""
     sector: str = Field(default="Auto Components", min_length=1, max_length=120)
     district: str = Field(default="Dhar", min_length=1, max_length=80)
-    zone_id: str = Field(default="pithampur-sector-1-2-3", min_length=1, max_length=120)
+    zone_id: str = Field(default="", max_length=120)
     acres: float = Field(default=3.0, gt=0.0, le=5000.0)
     capex_cr: float = Field(default=10.0, gt=0.0, le=50000.0)
     workers: int = Field(default=60, ge=1, le=100000)
@@ -231,6 +231,30 @@ class TReDSSimulateRequest(BaseModel):
     treds_rate_pct: float = Field(default=8.2, ge=0.0, le=40.0)
 
 
+class BlueprintBlockPayload(BaseModel):
+    id: str = Field(min_length=1, max_length=64)
+    kind: str = Field(pattern="^(shed|solar|warehouse|etp|substation|docks|admin)$")
+    label: str = Field(min_length=1, max_length=120)
+    x: float = Field(ge=0.0, le=1.0)
+    y: float = Field(ge=0.0, le=1.0)
+    w: float = Field(gt=0.0, le=1.0)
+    h: float = Field(gt=0.0, le=1.0)
+    heightM: float = Field(default=10.0, ge=1.5, le=40.0)
+    notes: str | None = None
+
+
+class BlueprintSaveRequest(BaseModel):
+    version: int = 1
+    gridSnapM: float = Field(default=2.0, ge=0.0, le=20.0)
+    blocks: list[BlueprintBlockPayload] = Field(min_length=1, max_length=40)
+
+
+def _attach_impact(ws: dict[str, Any]) -> dict[str, Any]:
+    out = dict(ws)
+    out["impact_receipt"] = impact.build_impact_receipt(out.get("snapshot") or {})
+    return out
+
+
 def _require_workspace(ws_id: str, auto_analyze: bool = False) -> dict[str, Any]:
     ws = db.get_workspace(ws_id)
     if ws is None:
@@ -322,6 +346,9 @@ def _run_workspace_analysis(ws: dict[str, Any]) -> dict[str, Any]:
             "dpr": dpr_sum,
         },
     }
+    existing_bp = (ws.get("snapshot") or {}).get("custom_blueprint")
+    if isinstance(existing_bp, dict):
+        snapshot["custom_blueprint"] = existing_bp
     updated = db.update_workspace_snapshot(
         ws["id"],
         snapshot,
@@ -408,16 +435,61 @@ def list_zones(
     }
 
 
+@app.get("/api/logistics")
+def list_logistics_nodes() -> dict[str, Any]:
+    cache = get_mp_data()
+    nodes = cache.logistics
+    return {
+        "count": len(nodes),
+        "source": "data/mp/logistics.toml" if nodes else "empty",
+        "nodes": nodes,
+    }
+
+
 @app.get("/api/workspaces")
 def list_workspaces_endpoint() -> dict[str, Any]:
     items = db.list_workspaces()
     return {"count": len(items), "workspaces": items}
 
 
+def _resolve_zone_id_for_district(
+    district: str,
+    sector: str,
+    plant_type: str,
+    acres: float,
+) -> str:
+    """Resolve the best-fit MPIDC zone_id for a given district and sector."""
+    warm_cache()
+    zones = get_mp_data().zones
+    dist_l = district.strip().lower()
+    sec_l = sector.strip().lower()
+    in_district = [z for z in zones if str(z.get("district") or "").strip().lower() == dist_l]
+    if in_district:
+        req_ha = max(acres, 0.1) * 0.404686
+        best = max(
+            in_district,
+            key=lambda z: (
+                1 if sec_l and sec_l in str(z.get("sector_dominant") or "").lower() else 0,
+                1 if float(z.get("available_area_ha") or 0.0) >= req_ha else 0,
+                1 if z.get("cetp") else 0,
+            ),
+        )
+        return str(best.get("id") or "pithampur-sector-1-2-3")
+    _, site_sum = mp_tools.assess_site(district, sector, plant_type, acres)
+    return str(site_sum.get("zone_id") or "pithampur-sector-1-2-3")
+
+
 @app.post("/api/workspaces")
 def create_workspace_endpoint(payload: WorkspaceCreate) -> dict[str, Any]:
     data = payload.model_dump()
     run_analysis = bool(data.pop("run_analysis", True))
+    if not data["zone_id"].strip():
+        data["zone_id"] = _resolve_zone_id_for_district(
+            data["district"],
+            data["sector"],
+            data["plant_type"],
+            data["acres"],
+        )
     if not data["nic_code"] or not data["cpcb_category"]:
         _, poll_sum = mp_tools.run_pollution_check(
             data["sector"],
@@ -432,12 +504,18 @@ def create_workspace_endpoint(payload: WorkspaceCreate) -> dict[str, Any]:
     ws = db.create_workspace(data)
     if run_analysis and ws:
         ws = _run_workspace_analysis(ws)
-    return {"workspace": ws}
+    return {"workspace": _attach_impact(ws)}
 
 
 @app.get("/api/workspaces/{ws_id}")
 def get_workspace_endpoint(ws_id: str) -> dict[str, Any]:
-    return {"workspace": _require_workspace(ws_id, auto_analyze=True)}
+    return {"workspace": _attach_impact(_require_workspace(ws_id, auto_analyze=True))}
+
+
+@app.get("/api/workspaces/{ws_id}/impact")
+def get_workspace_impact_endpoint(ws_id: str) -> dict[str, Any]:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    return impact.build_impact_receipt(ws.get("snapshot") or {})
 
 
 @app.delete("/api/workspaces/{ws_id}")
@@ -448,22 +526,41 @@ def delete_workspace_endpoint(ws_id: str) -> dict[str, Any]:
 
 
 def _apply_run_overrides(ws_id: str, overrides: WorkspaceRunOverrides | None) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
     if overrides:
         patch = {k: v for k, v in overrides.model_dump().items() if v is not None and (not isinstance(v, str) or v.strip())}
+        if "district" in patch and "zone_id" not in patch:
+            patch["zone_id"] = _resolve_zone_id_for_district(
+                str(patch["district"]),
+                str(patch.get("sector") or ws.get("sector") or "Auto Components"),
+                str(ws.get("plant_type") or "Manufacturing Unit"),
+                float(patch.get("acres") or ws.get("acres") or 3.0),
+            )
         if patch:
-            db.update_workspace_fields(ws_id, patch)
-    ws = _require_workspace(ws_id)
+            ws = db.update_workspace_fields(ws_id, patch) or ws
     return _run_workspace_analysis(ws)
 
 
 @app.post("/api/workspaces/{ws_id}/run")
 def run_workspace_endpoint(ws_id: str, payload: WorkspaceRunOverrides | None = None) -> dict[str, Any]:
-    return {"workspace": _apply_run_overrides(ws_id, payload)}
+    return {"workspace": _attach_impact(_apply_run_overrides(ws_id, payload))}
 
 
 @app.post("/api/workspaces/{ws_id}/analyze")
 def analyze_workspace_endpoint(ws_id: str, payload: WorkspaceRunOverrides | None = None) -> dict[str, Any]:
-    return {"workspace": _apply_run_overrides(ws_id, payload)}
+    return {"workspace": _attach_impact(_apply_run_overrides(ws_id, payload))}
+
+
+@app.put("/api/workspaces/{ws_id}/blueprint")
+@app.patch("/api/workspaces/{ws_id}/blueprint", include_in_schema=False)
+def save_workspace_blueprint(ws_id: str, payload: BlueprintSaveRequest) -> dict[str, Any]:
+    ws = _require_workspace(ws_id)
+    snapshot = dict(ws.get("snapshot") or {})
+    bp_dict = payload.model_dump()
+    bp_dict["updatedAt"] = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    snapshot["custom_blueprint"] = bp_dict
+    updated = db.update_workspace_snapshot(ws_id, snapshot)
+    return {"workspace": updated or ws, "custom_blueprint": bp_dict}
 
 
 @app.post("/api/arbitrage")
@@ -498,6 +595,35 @@ def get_dpi_schemas(ws_id: str) -> dict[str, Any]:
     return packet_agent.build_dpi_schemas(ws)
 
 
+def _share_url_for_workspace(request: Request, ws_id: str) -> str:
+    base = str(request.base_url).rstrip("/")
+    return f"{base}/share/{ws_id}"
+
+
+@app.get("/api/workspaces/{ws_id}/brief.pdf")
+def download_executive_brief_pdf(ws_id: str, request: Request) -> Response:
+    ws = _require_workspace(ws_id, auto_analyze=True)
+    share_url = _share_url_for_workspace(request, ws_id)
+    pdf_bytes = packet_agent.build_executive_brief_pdf(ws, share_url)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{ws_id}_executive_brief.pdf"'},
+    )
+
+
+@app.get("/api/workspaces/{ws_id}/qr.svg")
+def get_workspace_qr_svg(ws_id: str, request: Request) -> Response:
+    _require_workspace(ws_id)
+    share_url = _share_url_for_workspace(request, ws_id)
+    svg = qr.qr_svg(share_url)
+    return Response(
+        content=svg.encode("utf-8"),
+        media_type="image/svg+xml; charset=utf-8",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.post("/api/procurement/search")
 def search_procurement_suppliers(payload: ProcurementSearchRequest) -> dict[str, Any]:
     return procurement_agent.search_suppliers(
@@ -509,6 +635,7 @@ def search_procurement_suppliers(payload: ProcurementSearchRequest) -> dict[str,
 
 
 @app.post("/api/workspaces/{ws_id}/rfq")
+@app.post("/api/workspaces/{ws_id}/rfqs", include_in_schema=False)
 def add_workspace_rfq(ws_id: str, payload: RFQCreateRequest) -> dict[str, Any]:
     _require_workspace(ws_id)
     entry = db.add_rfq_entry(ws_id, payload.model_dump())
@@ -516,6 +643,7 @@ def add_workspace_rfq(ws_id: str, payload: RFQCreateRequest) -> dict[str, Any]:
 
 
 @app.patch("/api/rfq/{rfq_id}")
+@app.patch("/api/rfqs/{rfq_id}", include_in_schema=False)
 def patch_rfq_entry(rfq_id: str, payload: RFQPatchRequest) -> dict[str, Any]:
     patch = {k: v for k, v in payload.model_dump().items() if v is not None}
     if not patch:

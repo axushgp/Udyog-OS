@@ -13,11 +13,20 @@ import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from ..paths import get_dpr_dir
 
 log = logging.getLogger("udyogos.agents.dpr")
+
+DEFAULT_DEBT_RATIO: Final[float] = 0.70
+DEFAULT_INTEREST_RATE_PCT: Final[float] = 10.5
+DEFAULT_LOAN_TENURE_YEARS: Final[int] = 7
+DEFAULT_UTILIZATION_CURVE: Final[tuple[float, ...]] = (0.70, 0.80, 0.90, 0.95, 0.95)
+DEFAULT_ASSET_TURNOVER_X: Final[float] = 1.65
+DEFAULT_EBITDA_MARGIN_PCT: Final[float] = 20.0
+DEFAULT_DEPRECIATION_RATE: Final[float] = 0.10
+DEFAULT_TAX_RATE: Final[float] = 0.2517
 
 _SAFE_ID = re.compile(r"[^A-Za-z0-9_-]")
 
@@ -51,22 +60,24 @@ def compute_financial_model(session_context: dict[str, Any]) -> dict[str, Any]:
     subsidy_cr = max(float(session_context.get("total_incentive_cr", 13.8)), 0.0)
     net_capex_cr = round(max(capex_cr - subsidy_cr, capex_cr * 0.45), 2)
 
-    debt_ratio = float(session_context.get("debt_ratio", 0.70))
+    debt_ratio = float(session_context.get("debt_ratio", DEFAULT_DEBT_RATIO))
     debt_ratio = min(max(debt_ratio, 0.0), 0.85)
     term_loan_cr = round(capex_cr * debt_ratio, 2)
     equity_cr = round(capex_cr - term_loan_cr, 2)
 
-    interest_rate = float(session_context.get("interest_rate_pct", 10.5)) / 100.0
-    loan_tenure_years = max(int(session_context.get("loan_tenure_years", 7)), 1)
+    interest_rate = float(session_context.get("interest_rate_pct", DEFAULT_INTEREST_RATE_PCT)) / 100.0
+    loan_tenure_years = max(int(session_context.get("loan_tenure_years", DEFAULT_LOAN_TENURE_YEARS)), 1)
     annual_principal_cr = term_loan_cr / loan_tenure_years
 
     # Asset turnover ~1.65x at 100% capacity; ramp 70% -> 80% -> 90% -> 95% -> 95%
-    utilization_curve = [0.70, 0.80, 0.90, 0.95, 0.95]
-    base_full_revenue_cr = float(session_context.get("full_capacity_revenue_cr", capex_cr * 1.65))
-    ebitda_margin = float(session_context.get("ebitda_margin_pct", 20.0)) / 100.0
+    utilization_curve = list(DEFAULT_UTILIZATION_CURVE)
+    base_full_revenue_cr = float(
+        session_context.get("full_capacity_revenue_cr", capex_cr * DEFAULT_ASSET_TURNOVER_X)
+    )
+    ebitda_margin = float(session_context.get("ebitda_margin_pct", DEFAULT_EBITDA_MARGIN_PCT)) / 100.0
     fixed_opex_share = 0.32
-    depreciation_cr = round(capex_cr * 0.10, 2)
-    tax_rate = 0.2517
+    depreciation_cr = round(capex_cr * DEFAULT_DEPRECIATION_RATE, 2)
+    tax_rate = DEFAULT_TAX_RATE
 
     years: list[dict[str, Any]] = []
     cash_flows_for_irr: list[float] = [-capex_cr]

@@ -47,6 +47,12 @@ def test_overview_health_and_zones() -> None:
     assert z["source"] == "data/mp/zones.toml"
     assert z["count"] >= 8
 
+    r_log = client.get("/api/logistics")
+    assert r_log.status_code == 200
+    lg = r_log.json()
+    assert lg["source"] == "data/mp/logistics.toml"
+    assert lg["count"] >= 10
+
 
 def test_all_13_tools_and_real_pdf_dpr() -> None:
     warm_cache()
@@ -360,3 +366,308 @@ def test_supabase_postgrest_dual_backend_adapter(monkeypatch) -> None:
     task = db.toggle_compliance_task("ws-pharma-pithampur", "t1", True, "Done")
     assert task is not None and task["done"] is True
     assert any(m == "PATCH" and t == "compliance_tasks" for m, t, _ in seen_calls)
+
+
+def test_regression_district_zone_resolution_and_plural_rfq_routes(tmp_path: Path, monkeypatch) -> None:
+    """Regression: creating/updating a workspace by district resolves matching zone_id, and plural RFQ routes work without 405."""
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "reg.sqlite"))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(tmp_path / "dpr"))
+
+    from udyogos import db
+    db.init_db(force_seed=True)
+    warm_cache()
+    client = TestClient(app)
+
+    # 1. Dewas workspace without explicit zone_id should resolve to dewas-industrial-area, not pithampur-sector-1-2-3
+    r_create = client.post(
+        "/api/workspaces",
+        json={
+            "name": "Dewas Corrugated Regression",
+            "sector": "Packaging & Corrugated Boxes",
+            "district": "Dewas",
+            "acres": 3.0,
+            "capex_cr": 5.0,
+            "workers": 60,
+        },
+    )
+    assert r_create.status_code == 200
+    ws = r_create.json()["workspace"]
+    assert ws["district"] == "Dewas"
+    assert ws["zone_id"] == "dewas-industrial-area"
+
+    r_dpi = client.get(f"/api/workspaces/{ws['id']}/dpi-schemas")
+    assert r_dpi.status_code == 200
+    ulip = r_dpi.json()["schemas"]["ulip_freight_brief"]
+    assert "Dewas" in ulip["plant_location"]
+    assert "Pithampur" not in ulip["plant_location"]
+
+    # Overriding district via /analyze without zone_id updates zone_id accordingly
+    r_upd = client.post(f"/api/workspaces/{ws['id']}/analyze", json={"district": "Indore"})
+    assert r_upd.status_code == 200
+    ws_upd = r_upd.json()["workspace"]
+    assert ws_upd["district"] == "Indore"
+    assert ws_upd["zone_id"] == "sanwer-road-indore"
+
+    # 2. Plural RFQ endpoints used by frontend (/rfqs) should succeed with 200 (not 405)
+    r_rfqs = client.post(
+        f"/api/workspaces/{ws['id']}/rfqs",
+        json={"vendor_name": "Malwa PEB Works", "category": "PEB & Industrial Civil"},
+    )
+    assert r_rfqs.status_code == 200
+    rfq_id = r_rfqs.json()["rfq"]["id"]
+
+    r_patch = client.patch(f"/api/rfqs/{rfq_id}", json={"status": "RFQ Sent"})
+    assert r_patch.status_code == 200
+    assert r_patch.json()["rfq"]["status"] == "RFQ Sent"
+
+    r_ws_reload = client.get(f"/api/workspaces/{ws['id']}")
+    assert r_ws_reload.status_code == 200
+    assert any(r["id"] == rfq_id and r["status"] == "RFQ Sent" for r in r_ws_reload.json()["workspace"]["rfq_entries"])
+
+
+def test_validation_error_handling_and_external_api_fallbacks(tmp_path: Path, monkeypatch) -> None:
+    """Verify 400/404/422 validation and graceful fallbacks when LLM, Tavily, OSRM, or Whisper fail."""
+    from unittest.mock import patch
+    from udyogos import db, llm, osrm
+
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "val.sqlite"))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(tmp_path / "dpr"))
+    db.init_db(force_seed=True)
+    warm_cache()
+    client = TestClient(app)
+
+    # Validation & 404/400 checks
+    assert client.post("/api/chat", json={"messages": []}).status_code == 422
+    assert client.post("/api/chat", json={"messages": [{"role": "assistant", "content": "hi"}]}).status_code == 422
+    assert client.post("/api/workspaces", json={"sector": "Auto", "acres": -1}).status_code == 422
+    assert client.patch("/api/rfq/rfq-seed-1", json={}).status_code == 400
+    assert client.post("/api/voice/transcribe", content=b"{bad", headers={"Content-Type": "application/json"}).status_code == 400
+    assert client.post("/api/voice/transcribe", json={"transcript": "   "}).status_code == 400
+    assert client.post("/api/voice/transcribe", content=b"", headers={"Content-Type": "audio/webm"}).status_code == 400
+    assert client.get("/api/workspaces/nonexistent-ws").status_code == 404
+    assert client.get("/api/dpr/nonexistent-dpr").status_code == 404
+    assert client.get("/api/nonexistent/route").status_code == 404
+
+    # External LLM failure -> graceful deterministic fallback
+    with patch.object(llm, "is_llm_configured", return_value=True), \
+         patch.object(llm, "stream_chat_step", side_effect=llm.LLMError("Simulated 429")):
+        r_chat = client.post("/api/chat", json={"messages": [{"role": "user", "content": "Pharma unit in Pithampur, 5 acres, 20 Cr"}]})
+        assert r_chat.status_code == 200
+        assert "LLM endpoint unavailable" in r_chat.text
+
+    with patch.object(llm, "is_llm_configured", return_value=True), \
+         patch.object(llm, "complete_text", side_effect=llm.LLMError("Simulated timeout")):
+        r_arb = client.post("/api/arbitrage", json={"sector": "Pharmaceuticals", "acres": 5, "capex_cr": 20, "workers": 100})
+        assert r_arb.status_code == 200
+        assert len(r_arb.json()["card"]["candidates"]) == 3
+        r_pq = client.post("/api/procurement/parse-quote", json={"quote_text": "Rs 45 Lakh + 18% GST, 6 weeks"})
+        assert r_pq.status_code == 200
+        assert r_pq.json()["parser_source"] == "regex_fallback"
+
+    # Tavily failure -> graceful MP catalog / static digest fallback
+    monkeypatch.setenv("TAVILY_API_KEY", "fake-test-key")
+    with patch("urllib.request.urlopen", side_effect=OSError("Simulated Tavily down")):
+        r_sup = client.post("/api/procurement/search", json={"category": "PEB", "district": "Dhar"})
+        assert r_sup.status_code == 200
+        assert r_sup.json()["tavily_used"] is False
+        assert r_sup.json()["count"] >= 1
+
+        r_rad = client.post("/api/workspaces/ws-pharma-pithampur/radar")
+        assert r_rad.status_code == 200
+        assert r_rad.json()["live_enabled"] is False
+        assert len(r_rad.json()["updates"]) >= 4
+
+    # OSRM failure -> haversine_winding fallback
+    osrm._ROUTE_CACHE.clear()
+    with patch("urllib.request.urlopen", side_effect=OSError("Simulated OSRM down")):
+        route = osrm.compute_corridor_route(22.61, 75.68, "Mumbai", use_live_osrm=True)
+        assert route["route_source"] == "haversine_winding"
+        assert route["distance_km"] > 0
+
+    # Whisper failure -> HTTP 503 JSON error
+    monkeypatch.setenv("OPENAI_API_KEY", "fake-test-key")
+    with patch("urllib.request.urlopen", side_effect=OSError("Simulated Whisper down")):
+        r_wh = client.post("/api/voice/transcribe", content=b"fake-audio-bytes", headers={"Content-Type": "audio/webm"})
+        assert r_wh.status_code == 503
+        assert r_wh.json()["voice_source"] == "whisper_error"
+
+
+def test_executive_brief_pdf_and_share_qr_endpoints(tmp_path: Path, monkeypatch) -> None:
+    """Verify 1-page Executive Brief PDF and QR SVG generation for shareable investor dossier."""
+    from udyogos import db, qr
+
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "brief.sqlite"))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(tmp_path / "dpr"))
+    db.init_db(force_seed=True)
+    warm_cache()
+    client = TestClient(app)
+
+    matrix = qr.generate_qr_matrix("http://127.0.0.1:8088/share/ws-pharma-pithampur")
+    n = len(matrix)
+    assert n >= 21 and all(len(row) == n for row in matrix)
+    # Top-left finder pattern corner and center must be dark
+    assert matrix[0][0] is True and matrix[3][3] is True
+
+    r_qr = client.get("/api/workspaces/ws-pharma-pithampur/qr.svg")
+    assert r_qr.status_code == 200
+    assert r_qr.headers["content-type"].startswith("image/svg+xml")
+    assert r_qr.text.startswith("<svg ") and "<rect " in r_qr.text
+
+    r_brief = client.get("/api/workspaces/ws-pharma-pithampur/brief.pdf")
+    assert r_brief.status_code == 200
+    assert r_brief.headers["content-type"].startswith("application/pdf")
+    assert r_brief.content[:5] == b"%PDF-"
+
+    assert client.get("/api/workspaces/missing-ws/qr.svg").status_code == 404
+    assert client.get("/api/workspaces/missing-ws/brief.pdf").status_code == 404
+
+
+def test_custom_factory_blueprint_persistence(tmp_path: Path, monkeypatch) -> None:
+    """Verify saving custom factory blocks persists across workspace fetch and full analysis re-runs."""
+    from udyogos import db
+
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "bp.sqlite"))
+    db.init_db(force_seed=True)
+    warm_cache()
+    client = TestClient(app)
+
+    payload = {
+        "version": 1,
+        "gridSnapM": 2,
+        "blocks": [
+            {
+                "id": "custom-shed-1",
+                "kind": "shed",
+                "label": "Custom Cleanroom Spine",
+                "x": 0.05,
+                "y": 0.06,
+                "w": 0.45,
+                "h": 0.55,
+                "heightM": 14.5,
+            },
+            {
+                "id": "custom-wh-1",
+                "kind": "warehouse",
+                "label": "Cold Storage Vault",
+                "x": 0.55,
+                "y": 0.06,
+                "w": 0.35,
+                "h": 0.42,
+                "heightM": 15.0,
+            },
+        ],
+    }
+
+    r_put = client.put("/api/workspaces/ws-pharma-pithampur/blueprint", json=payload)
+    assert r_put.status_code == 200
+    body = r_put.json()
+    assert len(body["custom_blueprint"]["blocks"]) == 2
+    assert body["custom_blueprint"]["blocks"][0]["label"] == "Custom Cleanroom Spine"
+
+    r_get = client.get("/api/workspaces/ws-pharma-pithampur")
+    assert r_get.status_code == 200
+    saved_bp = r_get.json()["workspace"]["snapshot"]["custom_blueprint"]
+    assert saved_bp["blocks"][1]["id"] == "custom-wh-1"
+    assert saved_bp["blocks"][1]["heightM"] == 15.0
+
+    # Re-running agents must preserve user's custom factory layout
+    r_run = client.post("/api/workspaces/ws-pharma-pithampur/analyze", json={})
+    assert r_run.status_code == 200
+    kept_bp = r_run.json()["workspace"]["snapshot"]["custom_blueprint"]
+    assert len(kept_bp["blocks"]) == 2
+    assert kept_bp["blocks"][0]["label"] == "Custom Cleanroom Spine"
+
+
+def test_impact_receipt_builder_endpoint_and_pdf(tmp_path: Path, monkeypatch) -> None:
+    """Verify build_impact_receipt (full + partial/null), /impact route, share workspace payload, and brief PDF."""
+    import zlib
+    from udyogos import db
+    from udyogos.impact import build_impact_receipt
+
+    monkeypatch.setenv("UDYOGOS_DB_PATH", str(tmp_path / "impact.sqlite"))
+    monkeypatch.setenv("UDYOGOS_DPR_DIR", str(tmp_path / "dpr_impact"))
+    db.init_db(force_seed=True)
+    warm_cache()
+
+    # 1. Partial / missing / malformed input must never raise and must return nulls cleanly
+    empty_rec = build_impact_receipt({})
+    for k in (
+        "subsidy_cr",
+        "subsidy_missed_if_unoptimized_cr",
+        "days_parallel",
+        "days_sequential",
+        "days_saved",
+        "irr_pct",
+        "avg_dscr",
+        "bankability_score",
+        "readiness_score",
+    ):
+        assert empty_rec[k] is None
+    assert empty_rec["estimates"] == []
+    assert empty_rec["sources"] == []
+
+    bad_rec = build_impact_receipt({"subsidies": {"total_incentive_cr": "not-a-number"}, "clearances": None})
+    assert bad_rec["subsidy_cr"] is None
+    assert bad_rec["days_saved"] is None
+
+    # 2. Full analysis snapshot from workspace pipeline
+    client = TestClient(app)
+    r_ws = client.get("/api/workspaces/ws-pharma-pithampur")
+    assert r_ws.status_code == 200
+    ws_data = r_ws.json()["workspace"]
+    assert "impact_receipt" in ws_data
+
+    full_rec = build_impact_receipt(ws_data["snapshot"])
+    assert isinstance(full_rec["subsidy_cr"], float) and full_rec["subsidy_cr"] > 0
+    assert isinstance(full_rec["days_parallel"], int) and full_rec["days_parallel"] > 0
+    assert isinstance(full_rec["days_sequential"], int) and full_rec["days_sequential"] >= full_rec["days_parallel"]
+    assert full_rec["days_saved"] == full_rec["days_sequential"] - full_rec["days_parallel"]
+    assert isinstance(full_rec["irr_pct"], float) and full_rec["irr_pct"] > 0
+    assert isinstance(full_rec["avg_dscr"], float) and full_rec["avg_dscr"] > 0
+    assert isinstance(full_rec["bankability_score"], (int, float))
+    assert full_rec["readiness_score"] is None  # omitted cleanly when future_readiness not computed
+    assert len(full_rec["estimates"]) >= 1
+    assert all("assumption" in e and e["assumption"] for e in full_rec["estimates"])
+    mob_est = next((e for e in full_rec["estimates"] if "Mobilization" in e["label"]), None)
+    assert mob_est is not None and "Assumes parallel Track A/B/C filing within Lok Seva SLAs;" in mob_est["assumption"]
+    assert len(full_rec["sources"]) >= 3
+    assert all(all(k in s and s[k] for k in ("metric", "source", "dataset", "as_of")) for s in full_rec["sources"])
+    datasets = [s["dataset"] for s in full_rec["sources"]]
+    assert "DPR model assumptions" in datasets
+    assert "udyogos/agents/dpr_agent.py" not in datasets
+    assert any(s["metric"].startswith("Subsidy identified (eligible)") for s in full_rec["sources"])
+
+    # When future_readiness IS present, readiness_score populates from overall_score
+    with_ready = build_impact_receipt({**ws_data["snapshot"], "future_readiness": {"overall_score": 88.4}})
+    assert with_ready["readiness_score"] == 88.4
+
+    # 3. GET /api/workspaces/{ws_id}/impact route
+    r_imp = client.get("/api/workspaces/ws-pharma-pithampur/impact")
+    assert r_imp.status_code == 200
+    imp_json = r_imp.json()
+    for key in ("subsidy_cr", "days_parallel", "days_sequential", "days_saved", "irr_pct", "avg_dscr", "bankability_score", "estimates", "sources"):
+        assert key in imp_json
+    assert imp_json["subsidy_cr"] == full_rec["subsidy_cr"]
+    assert client.get("/api/workspaces/missing-ws/impact").status_code == 404
+
+    # 4. Executive brief PDF contains Verified Impact Receipt block on Page 1
+    import re as _re
+
+    r_pdf = client.get("/api/workspaces/ws-pharma-pithampur/brief.pdf")
+    assert r_pdf.status_code == 200
+    assert r_pdf.content[:5] == b"%PDF-"
+    streams = []
+    for chunk in _re.findall(rb"stream[\r\n]+(.*?)endstream", r_pdf.content, _re.S):
+        try:
+            streams.append(zlib.decompressobj().decompress(chunk).decode("latin-1", "ignore"))
+        except zlib.error:
+            streams.append(chunk.decode("latin-1", "ignore"))
+    joined = "\n".join(streams).replace("\\(", "(").replace("\\)", ")")
+    assert "Sourced impact estimate" in joined
+    assert "Subsidy identified (eligible)" in joined
+    assert "Estimate" in joined
+    assert "Sources:" in joined
+
+
+
+

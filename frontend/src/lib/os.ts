@@ -1,4 +1,5 @@
 // Typed client & domain models for the UDYOG-OS Lifecycle Manufacturing Operating System API.
+import type { CustomBlueprintState } from "./blueprint";
 import { apiUrl } from "./api";
 import type {
   ArbitrageDebateCard,
@@ -30,6 +31,7 @@ export interface WorkspaceSnapshot {
   vendor_recommendation?: VendorRecommendationCard;
   dpr_ready?: DPRReadyCard;
   future_readiness?: FutureReadinessCard;
+  custom_blueprint?: CustomBlueprintState;
   packet_files?: string[];
   analyzed_at?: string;
   [key: string]: unknown;
@@ -99,8 +101,38 @@ export interface WorkspaceSummary {
   updated_at: string;
 }
 
+export interface ImpactReceiptEstimate {
+  label: string;
+  low: number;
+  high: number;
+  unit: string;
+  assumption: string;
+}
+
+export interface ImpactReceiptSource {
+  metric: string;
+  source: string;
+  dataset: string;
+  as_of: string;
+}
+
+export interface ImpactReceiptData {
+  subsidy_cr: number | null;
+  subsidy_missed_if_unoptimized_cr: number | null;
+  days_parallel: number | null;
+  days_sequential: number | null;
+  days_saved: number | null;
+  irr_pct: number | null;
+  avg_dscr: number | null;
+  bankability_score: number | null;
+  readiness_score: number | null;
+  estimates: ImpactReceiptEstimate[];
+  sources: ImpactReceiptSource[];
+}
+
 export interface WorkspaceDetail extends WorkspaceSummary {
   snapshot: WorkspaceSnapshot;
+  impact_receipt?: ImpactReceiptData;
   compliance_tasks: ComplianceTask[];
   rfq_entries: RFQEntry[];
   shop_floor_logs: ShopFloorLog[];
@@ -369,6 +401,10 @@ export async function getWorkspace(id: string): Promise<WorkspaceDetail> {
   return normalizeDetail(raw);
 }
 
+export async function getWorkspaceImpact(id: string): Promise<ImpactReceiptData> {
+  return requestJSON<ImpactReceiptData>(`/api/workspaces/${encodeURIComponent(id)}/impact`);
+}
+
 export async function createWorkspace(payload: CreateWorkspacePayload): Promise<WorkspaceDetail> {
   const raw = await requestJSON<WorkspaceDetail | { workspace: WorkspaceDetail }>("/api/workspaces", {
     method: "POST",
@@ -395,6 +431,18 @@ export async function runWorkspaceAnalysis(id: string, overrides?: WorkspaceAnal
   return normalizeDetail(raw);
 }
 
+export async function saveWorkspaceBlueprint(id: string, blueprint: CustomBlueprintState): Promise<WorkspaceDetail> {
+  const raw = await requestJSON<WorkspaceDetail | { workspace: WorkspaceDetail }>(
+    `/api/workspaces/${encodeURIComponent(id)}/blueprint`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(blueprint),
+    },
+  );
+  return normalizeDetail(raw);
+}
+
 export async function runArbitrage(payload: ArbitragePayload): Promise<ArbitrageDebateData> {
   const raw = await requestJSON<ArbitrageDebateData | { card?: ArbitrageDebateData; arbitrage?: ArbitrageDebateData }>("/api/arbitrage", {
     method: "POST",
@@ -407,6 +455,9 @@ export async function runArbitrage(payload: ArbitragePayload): Promise<Arbitrage
 }
 
 export const packetZipUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/packet.zip`);
+export const briefPdfUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/brief.pdf`);
+export const workspaceQrUrl = (id: string): string => apiUrl(`/api/workspaces/${encodeURIComponent(id)}/qr.svg`);
+export const shareDossierPath = (id: string): string => `/share/${encodeURIComponent(id)}`;
 
 export async function fetchDpiSchemas(id: string): Promise<DPISchemasResult> {
   const raw = await requestJSON<DPISchemasResult>(`/api/workspaces/${encodeURIComponent(id)}/dpi-schemas`);

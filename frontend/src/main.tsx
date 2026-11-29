@@ -13,6 +13,7 @@ const MapPage = lazy(() => import("./pages/MapPage"));
 const ZonesPage = lazy(() => import("./pages/ZonesPage"));
 const Method = lazy(() => import("./pages/Method"));
 const OSWorkspace = lazy(() => import("./pages/OSWorkspace"));
+const ShareDossier = lazy(() => import("./pages/ShareDossier"));
 const wait = <div className="h-[80vh]" />;
 
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -28,6 +29,7 @@ const router = createBrowserRouter([
       { path: "map", element: <Suspense fallback={wait}><MapPage /></Suspense> },
       { path: "zones", element: <Suspense fallback={wait}><ZonesPage /></Suspense> },
       { path: "how-it-works", element: <Suspense fallback={wait}><Method /></Suspense> },
+      { path: "share/:wsId", element: <Suspense fallback={wait}><ShareDossier /></Suspense> },
       { path: "*", element: <NotFound /> },
     ],
   },
