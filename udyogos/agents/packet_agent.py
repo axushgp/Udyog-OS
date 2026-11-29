@@ -16,8 +16,10 @@ from typing import Any, Final
 from fpdf import FPDF
 
 from ..data_loader import get_mp_data
+from ..impact import build_impact_receipt
 from ..paths import get_dpr_dir
-from . import dpr_agent
+from ..qr import generate_qr_matrix
+from . import arbitrage_agent, dpr_agent
 
 SQM_PER_ACRE: Final = 4046.86
 
@@ -36,6 +38,8 @@ _PDF_CHAR_MAP: Final[dict[str, str]] = {
     "×": "x",
     "≥": ">=",
     "≤": "<=",
+    "≈": "~",
+    "→": "->",
     "…": "...",
     "\u00a0": " ",
 }
@@ -503,3 +507,257 @@ def build_dpi_schemas(ws: dict[str, Any]) -> dict[str, Any]:
             },
         },
     }
+
+
+def _draw_qr_in_pdf(pdf: FPDF, text: str, x: float, y: float, size_mm: float = 34.0) -> None:
+    """Draw a vector QR code onto the PDF page at (x, y) within size_mm x size_mm."""
+    matrix = generate_qr_matrix(text)
+    n = len(matrix)
+    border = 2
+    cell = size_mm / (n + 2 * border)
+    pdf.set_fill_color(255, 253, 249)
+    pdf.set_draw_color(220, 212, 198)
+    pdf.rect(x, y, size_mm, size_mm, style="FD")
+    pdf.set_fill_color(28, 21, 48)
+    for r, row in enumerate(matrix):
+        for c, dark in enumerate(row):
+            if dark:
+                pdf.rect(x + (c + border) * cell, y + (r + border) * cell, cell, cell, style="F")
+
+
+def build_executive_brief_pdf(ws: dict[str, Any], share_url: str) -> bytes:
+    """Build a 1-page Banker & Investor Executive Brief PDF with embedded QR dossier link."""
+    ctx = _resolve_workspace_context(ws)
+    snapshot = ws.get("snapshot") if isinstance(ws.get("snapshot"), dict) else {}
+
+    arb_card = snapshot.get("arbitrage_debate") or snapshot.get("arbitrage")
+    if not isinstance(arb_card, dict) or not arb_card.get("candidates"):
+        arb_card, _ = arbitrage_agent.evaluate_site_arbitrage(
+            sector=ctx["sector"],
+            acres=ctx["acres"],
+            capex_cr=ctx["capex_cr"],
+            workers=ctx["workers"],
+            preferred_district=ctx["district"],
+            raw_material_origin=ctx["origin"],
+            customer_region=ctx["destination"],
+            plant_type=ctx["plant_type"],
+        )
+
+    clr_card = snapshot.get("clearance_pipeline") or snapshot.get("clearances")
+    critical_days = int(clr_card.get("critical_path_days") or 135) if isinstance(clr_card, dict) else 135
+
+    fin = dpr_agent.compute_financial_model(
+        {
+            "capex_cr": ctx["capex_cr"],
+            "total_incentive_cr": ctx["total_incentive_cr"],
+        }
+    )
+    cap = fin["capital_structure"]
+    ratios = fin["ratios"]
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+
+    # Header
+    pdf.set_font("Helvetica", "B", 15)
+    pdf.set_text_color(30, 58, 138)
+    pdf.cell(150, 8, sanitize_pdf_text("UDYOG-OS | Executive Investment & Bankability Brief"), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", "", 9)
+    pdf.set_text_color(80, 90, 105)
+    date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    pdf.cell(
+        150,
+        5,
+        sanitize_pdf_text(f"Ref: UDYOG-{ctx['ws_id'].upper()}  |  {ctx['policy_framework']}  |  {date_str}"),
+        new_x="LMARGIN",
+        new_y="NEXT",
+    )
+
+    # Top-right QR box
+    qr_x = pdf.w - pdf.r_margin - 36.0
+    qr_y = 12.0
+    _draw_qr_in_pdf(pdf, share_url, qr_x, qr_y, size_mm=34.0)
+    pdf.set_xy(qr_x - 2, qr_y + 35.0)
+    pdf.set_font("Helvetica", "B", 7.5)
+    pdf.set_text_color(90, 63, 192)
+    pdf.cell(38, 4, "Scan Live Dossier", align="C")
+
+    # Enterprise table on left (leaving room for QR)
+    pdf.set_xy(pdf.l_margin, 28)
+    left_w = qr_x - pdf.l_margin - 6.0
+    label_w = 42.0
+    val_w = left_w - label_w
+    meta_rows = [
+        ("Enterprise", ctx["name"]),
+        ("Sector / Type", f"{ctx['sector']} ({ctx['tier']})"),
+        ("NIC / CPCB", f"{ctx['nic_code']} | {ctx['cpcb_category']} (PI {ctx['pollution_index']})"),
+        ("Target Zone", f"{ctx['zone_name'][:36]}, {ctx['district']}"),
+        ("Scale & Scale-Out", f"{ctx['acres']:.2f} ac | Rs. {ctx['capex_cr']:.2f} Cr | {ctx['workers']} staff"),
+    ]
+    for k, v in meta_rows:
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "B", 8.5)
+        pdf.set_fill_color(241, 245, 249)
+        pdf.set_text_color(30, 41, 59)
+        pdf.cell(label_w, 6.2, sanitize_pdf_text(k), border=1, fill=True)
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.set_text_color(15, 23, 42)
+        pdf.cell(val_w, 6.2, sanitize_pdf_text(v)[:56], border=1, new_x="LMARGIN", new_y="NEXT")
+
+    pdf.set_y(max(pdf.get_y(), qr_y + 42.0) + 1)
+
+    # Build Impact Receipt strictly from verified real fields
+    receipt_input = {
+        **snapshot,
+        "subsidy_breakdown": snapshot.get("subsidy_breakdown")
+        or snapshot.get("subsidies")
+        or {
+            "total_incentive_cr": ctx["total_incentive_cr"],
+            "policy_framework": ctx["policy_framework"],
+        },
+        "clearance_pipeline": clr_card if isinstance(clr_card, dict) else {},
+        "arbitrage_debate": arb_card if isinstance(arb_card, dict) else {},
+        "dpr_ready": snapshot.get("dpr_ready")
+        or {
+            "bankability_score": ratios["bankability_score"],
+            "financial_highlights": ratios,
+        },
+    }
+    receipt = build_impact_receipt(receipt_input)
+
+    # First Block: Sourced impact estimate
+    _section_heading(pdf, "1. Sourced impact estimate (Value, Time Saved & Sources)")
+    box_w = pdf.epw / 3.0
+    sub_str = f"Rs. {receipt['subsidy_cr']:.2f} Cr" if receipt["subsidy_cr"] is not None else "N/A"
+    sub_gap = (
+        f"Gap if unopt: Rs. {receipt['subsidy_missed_if_unoptimized_cr']:.2f} Cr"
+        if receipt["subsidy_missed_if_unoptimized_cr"] is not None
+        else "MPIPP 2023-28 eligible"
+    )
+    days_str = f"{receipt['days_saved']} days saved" if receipt["days_saved"] is not None else "N/A"
+    days_sub = (
+        f"{receipt['days_parallel']} vs {receipt['days_sequential']} seq. days"
+        if receipt["days_parallel"] is not None and receipt["days_sequential"] is not None
+        else "Parallel Lok Seva DAG"
+    )
+    irr_str = (
+        f"{receipt['irr_pct']:.2f}% / {receipt['avg_dscr']:.2f}x"
+        if receipt["irr_pct"] is not None and receipt["avg_dscr"] is not None
+        else "N/A"
+    )
+    bank_sub = (
+        f"Bankability {receipt['bankability_score']:.1f}/100"
+        if receipt["bankability_score"] is not None
+        else "5-Yr DPR Model"
+    )
+
+    tiles = [
+        ("Subsidy identified (eligible)", sub_str, sub_gap),
+        ("Clearance Time Saved", days_str, days_sub),
+        ("IRR & Avg. DSCR", irr_str, bank_sub),
+    ]
+    start_y = pdf.get_y()
+    for idx, (lbl, val, sub_lbl) in enumerate(tiles):
+        tx = pdf.l_margin + idx * box_w
+        pdf.set_fill_color(246, 243, 255)
+        pdf.set_draw_color(205, 196, 232)
+        pdf.rect(tx, start_y, box_w - 2.0, 14.5, style="FD")
+        pdf.set_xy(tx + 2.0, start_y + 1.2)
+        pdf.set_font("Helvetica", "B", 7.2)
+        pdf.set_text_color(90, 63, 192)
+        pdf.cell(box_w - 6.0, 3.5, sanitize_pdf_text(lbl))
+        pdf.set_xy(tx + 2.0, start_y + 4.8)
+        pdf.set_font("Helvetica", "B", 10.5)
+        pdf.set_text_color(28, 21, 48)
+        pdf.cell(box_w - 6.0, 4.8, sanitize_pdf_text(val))
+        pdf.set_xy(tx + 2.0, start_y + 9.8)
+        pdf.set_font("Helvetica", "", 7.0)
+        pdf.set_text_color(71, 85, 105)
+        pdf.cell(box_w - 6.0, 3.5, sanitize_pdf_text(sub_lbl)[:38])
+
+    pdf.set_y(start_y + 15.8)
+    for est in (receipt.get("estimates") or [])[:2]:
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "B", 7.3)
+        pdf.set_text_color(146, 64, 14)
+        pdf.multi_cell(
+            pdf.epw,
+            3.8,
+            sanitize_pdf_text(
+                f"Estimate ({est['label']}): {est['low']}-{est['high']} {est['unit']} — {est['assumption']}"
+            ),
+            new_x="LMARGIN",
+            new_y="NEXT",
+        )
+    if receipt.get("sources"):
+        footnotes = "  |  ".join(
+            f"[{i + 1}] {s['metric']}: {s['dataset']} (as of {s['as_of']})"
+            for i, s in enumerate(receipt["sources"][:4])
+        )
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "I", 7.0)
+        pdf.set_text_color(80, 90, 105)
+        pdf.multi_cell(pdf.epw, 3.6, sanitize_pdf_text(f"Sources: {footnotes}"), new_x="LMARGIN", new_y="NEXT")
+
+    _section_heading(pdf, "2. Bankability & Capital Structure Highlights")
+    _write_kv_table(
+        pdf,
+        [
+            ("Gross Fixed CapEx / Net CapEx", f"Rs. {cap['total_capex_cr']:.2f} Cr  ->  Net Rs. {cap['net_effective_capex_cr']:.2f} Cr"),
+            ("MPIPP State Subsidies", f"Rs. {cap['projected_subsidies_cr']:.2f} Cr ({round((cap['projected_subsidies_cr'] / max(cap['total_capex_cr'], 0.01)) * 100, 1)}% offset)"),
+            ("Project IRR / Avg. DSCR", f"{ratios['project_irr_pct']:.2f}% IRR  |  {ratios['average_dscr']:.2f}x DSCR (Min {ratios['minimum_dscr']:.2f}x)"),
+            ("Payback / Bankability Score", f"{ratios['payback_period_years']:.2f} yrs  |  {ratios['bankability_score']:.1f} / 100"),
+            ("Utilities & Critical Path", f"{ctx['power_kva']:.0f} kVA  |  {ctx['water_kld']:.1f} KLD  |  {critical_days}d clearance critical path"),
+        ],
+        label_w=60.0,
+    )
+
+    _section_heading(pdf, "3. Multi-District Site Arbitrage (5-Year Net Value Comparison)")
+    widths = [64.0, 26.0, 25.0, 24.0, 24.0, 27.0]
+    headers = ["MPIDC Zone", "District", "Subsidy", "Land", "5Y Freight", "Net 5Y"]
+    pdf.set_x(pdf.l_margin)
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_fill_color(239, 246, 255)
+    pdf.set_text_color(30, 58, 138)
+    for w, h in zip(widths, headers):
+        pdf.cell(w, 6.2, h, border=1, fill=True, align="L" if h in ("MPIDC Zone", "District") else "R")
+    pdf.ln()
+
+    pdf.set_font("Helvetica", "", 8.2)
+    pdf.set_text_color(15, 23, 42)
+    for c in (arb_card.get("candidates") or [])[:3]:
+        pdf.set_x(pdf.l_margin)
+        row_vals = [
+            sanitize_pdf_text(c.get("name") or "")[:34],
+            sanitize_pdf_text(c.get("district") or "")[:14],
+            f"Rs. {float(c.get('incentive_5yr_cr') or 0):.2f}Cr",
+            f"Rs. {float(c.get('land_cost_cr') or 0):.2f}Cr",
+            f"Rs. {float(c.get('freight_5yr_cr') or 0):.2f}Cr",
+            f"Rs. {float(c.get('net_5yr_value_cr') or 0):.2f}Cr",
+        ]
+        for idx, (w, val) in enumerate(zip(widths, row_vals)):
+            pdf.cell(w, 5.8, val, border=1, align="L" if idx < 2 else "R")
+        pdf.ln()
+
+    if arb_card.get("final_synthesis"):
+        pdf.ln(1.5)
+        pdf.set_font("Helvetica", "", 8.5)
+        pdf.set_text_color(55, 65, 81)
+        _write_para(pdf, 4.4, arb_card["final_synthesis"])
+
+    _section_heading(pdf, "4. Supply Chain Corridor & Shareable Verification")
+    inbound = ctx["supply_chain"].get("inbound_corridor") or {}
+    outbound = ctx["supply_chain"].get("outbound_corridor") or {}
+    _write_para(
+        pdf,
+        5.0,
+        f"Inbound ({ctx['origin']}): {inbound.get('distance_km', '-')} km | "
+        f"Outbound ({ctx['destination']}): {outbound.get('distance_km', '-')} km | "
+        f"Nearest ICD: {ctx['nearest_icd']}",
+    )
+    pdf.set_font("Helvetica", "B", 8.5)
+    pdf.set_text_color(90, 63, 192)
+    _write_para(pdf, 5.0, f"Interactive Dossier URL: {share_url}")
+    return bytes(pdf.output())
+

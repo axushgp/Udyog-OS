@@ -249,7 +249,7 @@ export function OpsTab({
   return (
     <div className="grid gap-6 xl:grid-cols-2">
       {/* Module 1: 12-Month Compliance Calendar */}
-      <section className="surface flex flex-col overflow-hidden rounded-[1.5rem]">
+      <section className="surface flex min-w-0 flex-col overflow-hidden rounded-[1.5rem]">
         <header className="border-b border-rule/80 px-5 py-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -299,7 +299,7 @@ export function OpsTab({
       </section>
 
       {/* Module 2: Live Policy & Regulatory Radar */}
-      <section className="surface flex flex-col overflow-hidden rounded-[1.5rem]">
+      <section className="surface flex min-w-0 flex-col overflow-hidden rounded-[1.5rem]">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule/80 px-5 py-4 sm:px-6">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -372,7 +372,7 @@ export function OpsTab({
       </section>
 
       {/* Module 3: Hinglish Shop-Floor Voice & Maintenance Log */}
-      <section className="surface flex flex-col overflow-hidden rounded-[1.5rem]">
+      <section className="surface flex min-w-0 flex-col overflow-hidden rounded-[1.5rem]">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/80 px-5 py-4 sm:px-6">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
@@ -474,7 +474,7 @@ export function OpsTab({
       </section>
 
       {/* Module 4: TallyPrime XML Bridge + TReDS Working Capital Simulator */}
-      <section className="surface flex flex-col overflow-hidden rounded-[1.5rem]">
+      <section className="surface flex min-w-0 flex-col overflow-hidden rounded-[1.5rem]">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-rule/80 px-5 py-4 sm:px-6">
           <div>
             <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">

@@ -1,9 +1,10 @@
-import { Download, Factory, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ChevronDown, Download, ExternalLink, Factory, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { Footer } from "../components/Shell";
 import { Mono } from "../components/bits";
 import { ArbitrageLabTab } from "../components/os/ArbitrageLabTab";
+import { ImpactReceipt } from "../components/os/ImpactReceipt";
 import { NewPlantModal } from "../components/os/NewPlantModal";
 import { OpsTab } from "../components/os/OpsTab";
 import { ProcurementTab } from "../components/os/ProcurementTab";
@@ -15,6 +16,7 @@ import {
   listWorkspaces,
   packetZipUrl,
   runWorkspaceAnalysis,
+  shareDossierPath,
   type ComplianceTask,
   type RFQEntry,
   type ShopFloorLog,
@@ -260,6 +262,11 @@ export default function OSWorkspace() {
     setWorkspace((prev) => (prev ? { ...prev, shop_floor_logs: [log, ...prev.shop_floor_logs] } : prev));
   };
 
+  const handleWorkspaceUpdated = (updated: WorkspaceDetail) => {
+    setWorkspace(updated);
+    syncSummary(updated);
+  };
+
   return (
     <>
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12">
@@ -364,13 +371,13 @@ export default function OSWorkspace() {
           </div>
 
           {/* Plant Switcher Strip */}
-          <div className="mt-5 flex flex-col gap-3 border-t border-rule/75 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+          <div className="mt-5 flex flex-col gap-3 border-t border-rule/75 pt-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-muted">
                 <Factory className="size-3.5 text-brand" aria-hidden /> Active Plant:
               </span>
               {summaries.length <= 5 ? (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex min-w-0 flex-wrap gap-1.5">
                   {summaries.map((ws) => {
                     const active = ws.id === workspace?.id;
                     return (
@@ -379,7 +386,7 @@ export default function OSWorkspace() {
                         type="button"
                         onClick={() => selectWorkspace(ws.id)}
                         className={cn(
-                          "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                          "max-w-full truncate rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
                           active
                             ? "border-brand bg-brand text-white"
                             : "border-rule bg-paper/70 text-ink-2 hover:border-brand/40 hover:text-ink",
@@ -393,20 +400,23 @@ export default function OSWorkspace() {
               ) : null}
             </div>
 
-            <label className="flex items-center gap-2 text-xs text-muted">
+            <label className="flex w-full min-w-0 flex-col gap-1.5 text-xs text-muted sm:w-auto sm:flex-row sm:items-center sm:gap-2 lg:shrink-0">
               <span className="shrink-0">Switch Plant</span>
-              <select
-                aria-label="Select plant workspace"
-                value={workspace?.id ?? ""}
-                onChange={(e) => selectWorkspace(e.target.value)}
-                className="h-9 max-w-[280px] rounded-full border border-rule bg-paper px-3.5 text-xs font-medium text-ink outline-none focus:border-brand"
-              >
-                {summaries.map((ws) => (
-                  <option key={ws.id} value={ws.id}>
-                    {ws.name} · {ws.district} (₹{ws.capex_cr} Cr)
-                  </option>
-                ))}
-              </select>
+              <span className="relative block w-full min-w-0 sm:w-[320px] lg:w-[340px]">
+                <select
+                  aria-label="Select plant workspace"
+                  value={workspace?.id ?? ""}
+                  onChange={(e) => selectWorkspace(e.target.value)}
+                  className="h-9 w-full min-w-0 appearance-none truncate whitespace-nowrap rounded-full border border-rule bg-paper pl-3.5 pr-9 text-xs font-medium text-ink outline-none focus:border-brand"
+                >
+                  {summaries.map((ws) => (
+                    <option key={ws.id} value={ws.id}>
+                      {ws.name} · {ws.district} (₹{ws.capex_cr} Cr)
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" aria-hidden />
+              </span>
             </label>
           </div>
         </section>
@@ -417,21 +427,92 @@ export default function OSWorkspace() {
           </p>
         )}
 
+        {/* Executive Factory Readiness Strip & Verified Impact Receipt */}
+        {workspace && (() => {
+          const snap = workspace.snapshot ?? {};
+          const arb = snap.arbitrage_debate ?? snap.arbitrage;
+          const sub = snap.subsidy_breakdown;
+          const clr = snap.clearance_pipeline;
+          const dpr = snap.dpr_ready;
+          const doneCount = workspace.compliance_tasks.filter((t) => Boolean(t.done)).length;
+          const quotedCount = workspace.rfq_entries.filter((r) => r.quoted_price_inr !== null).length;
+          return (
+            <div className="mt-5 space-y-4">
+              <ImpactReceipt
+                receipt={workspace.impact_receipt}
+                loading={analyzing && !workspace.impact_receipt}
+              />
+              <section aria-label="Executive factory readiness summary" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="surface min-w-0 rounded-2xl p-3.5">
+                <p className="text-[11px] font-medium text-muted">5-Yr NPV Edge</p>
+                <p className="tnum mt-1 font-mono text-base font-bold text-kept">
+                  {arb ? `+₹ ${arb.net_5yr_npv_advantage_cr.toFixed(2)} Cr` : "—"}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted">
+                  {arb ? `${arb.winning_district} wins` : "Run agents"}
+                </p>
+              </div>
+              <div className="surface min-w-0 rounded-2xl p-3.5">
+                <p className="text-[11px] font-medium text-muted">MPIPP Subsidies</p>
+                <p className="tnum mt-1 font-mono text-base font-bold text-brand">
+                  {sub ? `₹ ${sub.total_incentive_cr} Cr` : dpr ? `₹ ${dpr.projected_subsidies_cr} Cr` : "—"}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted">
+                  {sub ? `${sub.effective_capex_reduction_pct}% CapEx offset` : "Policy model"}
+                </p>
+              </div>
+              <div className="surface min-w-0 rounded-2xl p-3.5">
+                <p className="text-[11px] font-medium text-muted">Critical Path</p>
+                <p className="tnum mt-1 font-mono text-base font-bold text-ink">
+                  {clr ? `${clr.critical_path_days} days` : "—"}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted">
+                  {clr ? `${clr.stages.length} parallel/serial clearances` : "Invest MP DAG"}
+                </p>
+              </div>
+              <div className="surface min-w-0 rounded-2xl p-3.5">
+                <p className="text-[11px] font-medium text-muted">Bankability &amp; IRR</p>
+                <p className="tnum mt-1 font-mono text-base font-bold text-ink">
+                  {dpr ? `${dpr.bankability_score}/100` : "—"}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-muted">
+                  {dpr?.financial_highlights ? `${dpr.financial_highlights.project_irr_pct}% IRR · ${dpr.financial_highlights.average_dscr}x DSCR` : "5-Yr DPR"}
+                </p>
+              </div>
+              <div className="surface col-span-2 flex min-w-0 flex-col justify-between rounded-2xl p-3.5 sm:col-span-1">
+                <div>
+                  <p className="text-[11px] font-medium text-muted">Ops &amp; Investor Share</p>
+                  <p className="tnum mt-1 font-mono text-xs font-semibold text-ink">
+                    {doneCount}/{workspace.compliance_tasks.length} tasks · {quotedCount}/{workspace.rfq_entries.length} quotes
+                  </p>
+                </div>
+                <Link
+                  to={shareDossierPath(workspace.id)}
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
+                >
+                  Open Investor Dossier <ExternalLink className="size-3" aria-hidden />
+                </Link>
+              </div>
+              </section>
+            </div>
+          );
+        })()}
+
         {/* 4 Interactive OS App Tabs */}
         {workspace && (
           <div className="mt-6">
-            <div className="overflow-x-auto pb-1">
+            <div>
               <TabList
                 tabs={OS_TABS}
                 value={activeTab}
                 onChange={selectTab}
                 idBase="udyog-os"
                 label="UDYOG-OS Plant Modules"
-                className="inline-flex min-w-full gap-1.5 rounded-full border border-rule/80 bg-card p-1.5 shadow-[var(--shadow-soft)] sm:min-w-0"
+                className="flex flex-wrap gap-1.5 rounded-2xl border border-rule/80 bg-card p-1.5 shadow-[var(--shadow-soft)] md:inline-flex md:flex-nowrap md:rounded-full"
                 indicator="rounded-full bg-brand shadow-[0_6px_16px_-8px_var(--color-brand)]"
                 tabClass={(selected) =>
                   cn(
-                    "whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-[13px]",
+                    "whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition-colors lg:px-4 lg:text-[13px]",
                     selected ? "text-white" : "text-ink-2 hover:text-ink",
                   )
                 }
@@ -445,6 +526,7 @@ export default function OSWorkspace() {
                   workspace={workspace}
                   analyzing={analyzing}
                   onRunFullAnalysis={handleRunAgents}
+                  onWorkspaceUpdated={handleWorkspaceUpdated}
                 />
               )}
               {activeTab === "vault" && (

@@ -1,3 +1,13 @@
+import {
+  BLOCK_CATALOG,
+  YARD_D_RATIO,
+  YARD_W_RATIO,
+  analyzeBlueprint,
+  findRoofHost,
+  resolveBlueprintForPlant,
+  type BlueprintPlantInput,
+} from "./blueprint";
+
 export type ZoneCategory = "SEZ" | "Established MIDC" | "Upcoming";
 
 export interface IndustrialZone {
@@ -231,6 +241,237 @@ export function parseZonesResponse(payload: unknown): IndustrialZone[] {
   }
 
   return CORE_ZONES;
+}
+
+export interface LogisticsNode {
+  id: string;
+  name: string;
+  type: "ICD" | "NH" | "Rail" | "Expressway";
+  lat: number;
+  lng: number;
+  notes: string;
+}
+
+export interface FreightHub {
+  id: string;
+  name: string;
+  role: "inbound" | "outbound";
+  lat: number;
+  lng: number;
+  corridorNote: string;
+}
+
+export const CORE_LOGISTICS_NODES: LogisticsNode[] = [
+  {
+    id: "icd-dhannad-pithampur",
+    name: "ICD Pithampur (Dhannad — CONCOR)",
+    type: "ICD",
+    lat: 22.6345,
+    lng: 75.605,
+    notes: "Primary customs-bonded dry port for Pithampur, Indore & Dewas with rail link to JNPT.",
+  },
+  {
+    id: "icd-tihi-pithampur",
+    name: "ICD Tihi (Pithampur Rail Container Terminal)",
+    type: "ICD",
+    lat: 22.648,
+    lng: 75.689,
+    notes: "Rail-linked ICD serving Pithampur Sector 1-3 and Pharma SEZ export containers.",
+  },
+  {
+    id: "icd-mandideep",
+    name: "ICD Mandideep (CONCOR Dry Port)",
+    type: "ICD",
+    lat: 23.089,
+    lng: 77.521,
+    notes: "Customs-bonded Inland Container Depot with broad-gauge rail siding on Bhopal-Itarsi line.",
+  },
+  {
+    id: "indore-airport-cargo",
+    name: "Indore Airport Air Cargo & Pharma Cold Terminal",
+    type: "ICD",
+    lat: 22.7218,
+    lng: 75.8011,
+    notes: "International & domestic air cargo complex with 2-8°C pharma cold-storage.",
+  },
+  {
+    id: "ne4-ratlam-node",
+    name: "Delhi-Mumbai Expressway (NE-4) — Ratlam Interchange",
+    type: "Expressway",
+    lat: 23.3315,
+    lng: 75.0367,
+    notes: "8-lane access-controlled expressway node cutting transit time to Delhi NCR & JNPT by 40%.",
+  },
+  {
+    id: "dewas-rail-freight",
+    name: "Dewas Junction — Rail Freight & Goods Shed",
+    type: "Rail",
+    lat: 22.9625,
+    lng: 76.0485,
+    notes: "Broad-gauge junction on Indore-Ujjain-Bhopal corridor.",
+  },
+];
+
+export const NATIONAL_FREIGHT_HUBS: FreightHub[] = [
+  {
+    id: "hub-ankleshwar",
+    name: "Ankleshwar API & Chemical Hub, GJ",
+    role: "inbound",
+    lat: 21.6264,
+    lng: 73.0152,
+    corridorNote: "Inbound Pharma API & Specialty Chemical Corridor",
+  },
+  {
+    id: "hub-pune",
+    name: "Pune Auto & Engineering Belt, MH",
+    role: "inbound",
+    lat: 18.5204,
+    lng: 73.8567,
+    corridorNote: "Inbound OEM Components & Tooling Corridor",
+  },
+  {
+    id: "hub-jnpt",
+    name: "JNPT Nhava Sheva Export Port, MH",
+    role: "outbound",
+    lat: 18.9499,
+    lng: 72.951,
+    corridorNote: "Outbound Sea Export Gateway (Container Rail via ICD)",
+  },
+  {
+    id: "hub-delhi-ncr",
+    name: "Delhi NCR Consumption & Auto Hub",
+    role: "outbound",
+    lat: 28.6139,
+    lng: 77.209,
+    corridorNote: "Outbound North India Market via NE-4 / NH-52",
+  },
+];
+
+export function parseLogisticsResponse(payload: unknown): LogisticsNode[] {
+  if (!payload || typeof payload !== "object") return CORE_LOGISTICS_NODES;
+  const raw = (payload as { nodes?: unknown[] }).nodes;
+  if (!Array.isArray(raw) || raw.length === 0) return CORE_LOGISTICS_NODES;
+  return raw
+    .filter((n): n is Record<string, unknown> => !!n && typeof n === "object")
+    .map((n, i) => {
+      const t = String(n.type ?? "ICD");
+      const normType: LogisticsNode["type"] =
+        t === "NH" || t === "Rail" || t === "Expressway" ? t : "ICD";
+      return {
+        id: String(n.id ?? `log-${i}`),
+        name: String(n.name ?? "MP Logistics Node"),
+        type: normType,
+        lat: Number(n.lat ?? 22.72),
+        lng: Number(n.lng ?? 75.86),
+        notes: String(n.notes ?? ""),
+      };
+    });
+}
+
+export interface FactoryTwinBlock {
+  id: string;
+  title: string;
+  polygon: [number, number][];
+  elevationM: number;
+  fillColor: [number, number, number, number];
+  lineColor: [number, number, number, number];
+  areaSqm: number;
+  spec: string;
+}
+
+export function buildFactoryTwin3D(
+  zone: IndustrialZone,
+  plant?: BlueprintPlantInput,
+): FactoryTwinBlock[] {
+  const acres = Math.max(0.5, Number(plant?.acres) || 5);
+  const totalSqm = Math.round(acres * 4046.86);
+  const widthM = Math.sqrt(totalSqm * 1.48);
+  const depthM = totalSqm / widthM;
+
+  const mPerDegLat = 111132;
+  const mPerDegLng = 111320 * Math.cos((zone.lat * Math.PI) / 180);
+
+  // Convert local plot meter rect (centered at 0,0) into [lng, lat] polygon ring.
+  const rectPoly = (x0: number, y0: number, x1: number, y1: number): [number, number][] => {
+    const pt = (mx: number, my: number): [number, number] => [
+      zone.lng + mx / mPerDegLng,
+      zone.lat + my / mPerDegLat,
+    ];
+    return [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1), pt(x0, y0)];
+  };
+
+  const hw = widthM / 2;
+  const hd = depthM / 2;
+  const yardW = widthM * YARD_W_RATIO;
+  const yardD = depthM * YARD_D_RATIO;
+  const hyw = yardW / 2;
+  const hyd = yardD / 2;
+
+  const bp = resolveBlueprintForPlant({ ...plant, acres, cetpStatus: zone.cetpStatus });
+  const stats = analyzeBlueprint(bp.blocks, { ...plant, acres, cetpStatus: zone.cetpStatus });
+  const noCetp = /no centralized cetp/i.test(zone.cetpStatus);
+  const zldMode = noCetp || /red/i.test(plant?.cpcb_category || "");
+
+  const baseBlocks: FactoryTwinBlock[] = [
+    {
+      id: "greenbelt",
+      title: `MPPCB Green Belt (${stats.effectiveGreenPct}% open/green cover)`,
+      polygon: rectPoly(-hw, -hd, hw, hd),
+      elevationM: 1.6,
+      fillColor: stats.greenCompliant ? [10, 116, 73, 195] : [217, 119, 6, 195],
+      lineColor: [255, 253, 249, 230],
+      areaSqm: stats.greenOpenSqm,
+      spec: `${acres} acres (${totalSqm.toLocaleString("en-IN")} sq.m) · Ground coverage ${stats.groundCoveragePct}%`,
+    },
+    {
+      id: "fireloop",
+      title: "9m Fire Tender Driveway & Industrial Apron",
+      polygon: rectPoly(-hw * 0.90, -hd * 0.86, hw * 0.90, hd * 0.86),
+      elevationM: 2.3,
+      fillColor: [239, 231, 217, 235],
+      lineColor: [185, 170, 146, 240],
+      areaSqm: Math.round(totalSqm * 0.16),
+      spec: "9m clear perimeter loop · DIHS & Fire NOC compliant",
+    },
+  ];
+
+  // Draw ground buildings before rooftop solar & mezzanine blocks so deck.gl stacks cleanly
+  const ordered = [...bp.blocks].sort((a, b) => {
+    const rank = (k: string) => (k === "solar" || k === "admin" ? 2 : 1);
+    return rank(a.kind) - rank(b.kind);
+  });
+
+  for (const blk of ordered) {
+    const meta = BLOCK_CATALOG[blk.kind];
+    const mx0 = -hyw + blk.x * yardW;
+    const mx1 = -hyw + (blk.x + blk.w) * yardW;
+    const myTop = hyd - blk.y * yardD;
+    const myBottom = hyd - (blk.y + blk.h) * yardD;
+
+    const host = findRoofHost(blk, bp.blocks);
+    const elevationM = host ? Math.round((host.heightM + blk.heightM) * 10) / 10 : blk.heightM;
+    const areaSqm = stats.blockAreaSqm[blk.id] ?? Math.round((mx1 - mx0) * (myTop - myBottom));
+
+    let fillColor = meta.rgb;
+    if (blk.kind === "etp" && zldMode) {
+      fillColor = [217, 119, 6, 235];
+    }
+
+    baseBlocks.push({
+      id: blk.id,
+      title: blk.label,
+      polygon: rectPoly(mx0, myBottom, mx1, myTop),
+      elevationM,
+      fillColor,
+      lineColor: meta.lineRgb,
+      areaSqm,
+      spec: host
+        ? `Mounted on ${host.label} · ${Math.round(blk.w * yardW)}m × ${Math.round(blk.h * yardD)}m`
+        : `${Math.round(blk.w * yardW)}m × ${Math.round(blk.h * yardD)}m · ${meta.complianceNote}`,
+    });
+  }
+
+  return baseBlocks;
 }
 
 export function zonesToGeoJSON(zones: IndustrialZone[]): ZonesGeoJSON {

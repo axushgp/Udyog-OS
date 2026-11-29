@@ -1,15 +1,15 @@
-import { ArrowRight, IndianRupee, Loader2, MapPin, Play, RefreshCw, Scale, Truck, Users } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { ArrowRight, CheckCircle2, IndianRupee, Loader2, MapPin, Play, RefreshCw, Scale, Truck, Users } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import {
-  runArbitrage,
-  type ArbitrageDebateData,
   type WorkspaceAnalysisOverrides,
   type WorkspaceDetail,
 } from "../../lib/os";
 import { cn } from "../../lib/ui";
 import { Mono } from "../bits";
 import { ArbitrageDebateCard } from "../mp-cards";
+import { FactoryBlueprint } from "./FactoryBlueprint";
+import { SensitivitySandbox } from "./SensitivitySandbox";
 
 const ORIGIN_PRESETS = ["Ankleshwar", "Pune", "Mumbai", "Ahmedabad", "Nagpur"];
 const DEST_PRESETS = ["JNPT Mumbai", "Delhi NCR", "Central India", "Bengaluru"];
@@ -18,19 +18,27 @@ export function ArbitrageLabTab({
   workspace,
   analyzing,
   onRunFullAnalysis,
+  onWorkspaceUpdated,
 }: {
   workspace: WorkspaceDetail;
   analyzing: boolean;
   onRunFullAnalysis: (overrides?: WorkspaceAnalysisOverrides) => Promise<void>;
+  onWorkspaceUpdated?: (updated: WorkspaceDetail) => void;
 }) {
   const [origin, setOrigin] = useState(workspace.raw_material_origin || "Mumbai");
   const [destination, setDestination] = useState(workspace.customer_region || "Delhi NCR");
-  const [liveArbitrage, setLiveArbitrage] = useState<ArbitrageDebateData | null>(null);
   const [runningArb, setRunningArb] = useState(false);
   const [arbError, setArbError] = useState<string | null>(null);
+  const [arbNotice, setArbNotice] = useState<string | null>(null);
+  const [arbRunSeq, setArbRunSeq] = useState(0);
+
+  useEffect(() => {
+    setOrigin(workspace.raw_material_origin || "Mumbai");
+    setDestination(workspace.customer_region || "Delhi NCR");
+  }, [workspace.id, workspace.raw_material_origin, workspace.customer_region]);
 
   const snapshot = workspace.snapshot ?? {};
-  const arbitrage = liveArbitrage ?? snapshot.arbitrage_debate ?? snapshot.arbitrage ?? null;
+  const arbitrage = snapshot.arbitrage_debate ?? snapshot.arbitrage ?? null;
   const zone = snapshot.zone_assessment;
   const subsidy = snapshot.subsidy_breakdown;
   const gravity = snapshot.supply_chain_gravity;
@@ -38,22 +46,19 @@ export function ArbitrageLabTab({
 
   const handleRunArbitrage = async (e: FormEvent) => {
     e.preventDefault();
-    if (runningArb) return;
+    if (runningArb || analyzing) return;
+    const cleanOrigin = origin.trim() || "Mumbai";
+    const cleanDestination = destination.trim() || "Delhi NCR";
     setRunningArb(true);
     setArbError(null);
+    setArbNotice(null);
     try {
-      const card = await runArbitrage({
-        sector: workspace.sector,
-        acres: workspace.acres,
-        capex_cr: workspace.capex_cr,
-        workers: workspace.workers,
-        raw_material_origin: origin.trim() || "Mumbai",
-        customer_region: destination.trim() || "Delhi NCR",
-        preferred_district: workspace.district,
-        district: workspace.district,
-        workspace_id: workspace.id,
+      await onRunFullAnalysis({
+        raw_material_origin: cleanOrigin,
+        customer_region: cleanDestination,
       });
-      setLiveArbitrage(card);
+      setArbRunSeq((s) => s + 1);
+      setArbNotice(`Arbitrage & OSRM corridor agents updated for ${cleanOrigin} → ${cleanDestination}.`);
     } catch (err) {
       setArbError(err instanceof Error ? err.message : "Could not run arbitrage debate.");
     } finally {
@@ -154,13 +159,20 @@ export function ArbitrageLabTab({
 
           <button
             type="submit"
-            disabled={runningArb}
+            disabled={runningArb || analyzing}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-brand px-5 text-xs font-semibold text-white shadow-[0_6px_16px_-6px_rgb(90_63_192/0.55)] transition hover:bg-brand-2 disabled:opacity-60"
           >
-            {runningArb ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
-            {runningArb ? "Debating Zones…" : "Run Arbitrage Agents"}
+            {runningArb || analyzing ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
+            {runningArb || analyzing ? "Debating Zones…" : "Run Arbitrage Agents"}
           </button>
         </div>
+
+        {arbNotice && (
+          <p className="mt-3 flex items-center gap-2 rounded-xl bg-kept-soft/75 px-3.5 py-2 text-xs font-medium text-kept" role="status">
+            <CheckCircle2 className="size-3.5 shrink-0" aria-hidden />
+            {arbNotice}
+          </p>
+        )}
 
         {arbError && (
           <p className="mt-3 rounded-xl bg-broken-soft px-3.5 py-2 text-xs font-medium text-broken" role="alert">
@@ -169,9 +181,22 @@ export function ArbitrageLabTab({
         )}
       </form>
 
+      {/* Live Policy & CapEx What-If Simulator */}
+      <SensitivitySandbox
+        workspace={workspace}
+        origin={origin}
+        destination={destination}
+        analyzing={analyzing}
+        onApply={onRunFullAnalysis}
+      />
+
       {/* Arbitrage Debate Card */}
       {arbitrage ? (
-        <ArbitrageDebateCard card={arbitrage} className="my-0 sm:my-0" />
+        <ArbitrageDebateCard
+          key={`${arbitrage.recommended_zone_id}-${arbitrage.inputs.raw_material_origin}-${arbitrage.inputs.customer_region}-${arbRunSeq}`}
+          card={arbitrage}
+          className="my-0 sm:my-0"
+        />
       ) : (
         <div className="surface rounded-[1.5rem] p-6 text-center sm:p-8">
           <p className="serif text-2xl text-ink">Ready to debate MPIDC zones for {workspace.name}.</p>
@@ -191,9 +216,11 @@ export function ArbitrageLabTab({
       )}
 
       {/* Side-by-Side Summary: Zone Fit, Subsidies (MPIPP), Gravity (OSRM), Panchayat Villages */}
+      <FactoryBlueprint workspace={workspace} onWorkspaceUpdated={onWorkspaceUpdated} />
+
       <section aria-label="Plant site intelligence summary" className="grid gap-4 md:grid-cols-2">
         {/* 1. Zone Fit */}
-        <article className="surface rounded-[1.5rem] p-5">
+        <article className="surface min-w-0 rounded-[1.5rem] p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
               <MapPin className="size-3.5 text-brand" aria-hidden /> Zone Fit
@@ -239,10 +266,10 @@ export function ArbitrageLabTab({
                 </div>
               </dl>
               <Link
-                to={`/map?zone=${encodeURIComponent(zone.recommended_zone.zone_id)}`}
+                to={`/map?zone=${encodeURIComponent(zone.recommended_zone.zone_id)}&ws=${encodeURIComponent(workspace.id)}&twin=1`}
                 className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
               >
-                Inspect zone on MP map <ArrowRight className="size-3" aria-hidden />
+                Inspect 3D twin on MP map <ArrowRight className="size-3" aria-hidden />
               </Link>
             </div>
           ) : (
@@ -251,7 +278,7 @@ export function ArbitrageLabTab({
         </article>
 
         {/* 2. Subsidies (MPIPP) */}
-        <article className="surface rounded-[1.5rem] p-5">
+        <article className="surface min-w-0 rounded-[1.5rem] p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
               <IndianRupee className="size-3.5 text-kept" aria-hidden /> Subsidies (MPIPP)
@@ -274,10 +301,10 @@ export function ArbitrageLabTab({
                   <p className="text-[11px] text-muted">Effective Capex Offset</p>
                 </div>
               </div>
-              <ul className="divide-y divide-rule/60 rounded-xl border border-rule/70 bg-paper/45">
+              <ul className="min-w-0 divide-y divide-rule/60 rounded-xl border border-rule/70 bg-paper/45">
                 {subsidy.incentive_items.slice(0, 4).map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
-                    <span className="truncate font-medium text-ink-2">{item.name}</span>
+                  <li key={item.id} className="flex min-w-0 items-center justify-between gap-3 px-3 py-2 text-xs">
+                    <span className="min-w-0 truncate font-medium text-ink-2">{item.name}</span>
                     <Mono className="tnum shrink-0 font-semibold text-kept">₹ {item.amount_cr} Cr</Mono>
                   </li>
                 ))}
@@ -289,7 +316,7 @@ export function ArbitrageLabTab({
         </article>
 
         {/* 3. Gravity (OSRM Road km & INR/ton) */}
-        <article className="surface rounded-[1.5rem] p-5">
+        <article className="surface min-w-0 rounded-[1.5rem] p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
               <Truck className="size-3.5 text-brand" aria-hidden /> Supply Chain Gravity (OSRM)
@@ -331,7 +358,7 @@ export function ArbitrageLabTab({
         </article>
 
         {/* 4. Panchayat Villages & Community Protocol */}
-        <article className="surface rounded-[1.5rem] p-5">
+        <article className="surface min-w-0 rounded-[1.5rem] p-5">
           <div className="flex items-center justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
               <Users className="size-3.5 text-brand" aria-hidden /> Panchayat &amp; Adjacent Villages
