@@ -1,0 +1,9 @@
+{
+  "buildCommand": "cd frontend && pnpm install && VITE_OUT_DIR=dist pnpm run build",
+  "outputDirectory": "frontend/dist",
+  "installCommand": "echo skip",
+  "framework": null,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}
