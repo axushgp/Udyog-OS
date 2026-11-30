@@ -1,4 +1,4 @@
-"""Hinglish/English Voice Transcription (Groq Whisper) & Structured Intent Extractor."""
+"""Hinglish/English Voice Transcription (ElevenLabs Scribe primary + Groq Whisper fallback) & Intent Extractor."""
 
 from __future__ import annotations
 
@@ -19,6 +19,14 @@ log = logging.getLogger("udyogos.voice")
 
 GROQ_DEFAULT_BASE: Final = "https://api.groq.com/openai/v1"
 WHISPER_MODELS: Final[tuple[str, ...]] = ("whisper-large-v3-turbo", "whisper-large-v3")
+ELEVENLABS_STT_URL: Final = "https://api.elevenlabs.io/v1/speech-to-text"
+ELEVENLABS_STT_MODELS: Final[tuple[str, ...]] = ("scribe_v2", "scribe_v1")
+
+_NON_SPEECH_TAG_RE: Final = re.compile(
+    r"\[(?:music|silence|noise|applause|laughs|laughter|phone beeping|inaudible|background noise|cough|sigh)[^\]]*\]"
+    r"|\((?:music|silence|noise|inaudible|background noise)\)",
+    re.I,
+)
 
 _MIME_EXT_MAP: Final[dict[str, str]] = {
     "audio/webm": "webm",
@@ -60,12 +68,19 @@ _SECTOR_RULES: Final[tuple[tuple[tuple[str, ...], str], ...]] = (
     (("textile", "garment", "kapda", "spinning", "weaving", "apparel"), "Textiles & Apparel"),
     (("electronic", "pcb", "esdm", "semiconductor"), "Electronics & ESDM"),
     (("solar", "pv", "panel", "renewable", "battery", "wind"), "Renewable Equipment"),
+    (("chemical", "solvent", "resin", "polymer", "agrochem", "coating"), "Specialty Chemicals"),
 )
+
+
+def _strip_audio_artifacts(text: str) -> str:
+    cleaned = _NON_SPEECH_TAG_RE.sub(" ", text or "")
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def parse_hinglish_setup(transcript: str) -> dict[str, Any]:
     """Parse Hinglish or English industrial setup instructions into structured workspace fields."""
-    text = (transcript or "").strip()
+    text = _strip_audio_artifacts(transcript)
     low = text.lower()
 
     capex_cr: float | None = None
@@ -78,7 +93,7 @@ def parse_hinglish_setup(transcript: str) -> dict[str, Any]:
             capex_cr = round(float(lakh_m.group(1)) / 100.0, 2)
 
     acres: float | None = None
-    acre_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ekad)\b", low)
+    acre_m = re.search(r"(\d+(?:\.\d+)?)\s*(?:acre|acres|ekad|ac)\b", low)
     if acre_m:
         acres = round(float(acre_m.group(1)), 2)
     else:
@@ -117,10 +132,13 @@ def parse_hinglish_setup(transcript: str) -> dict[str, Any]:
     if sector == "Pharmaceuticals" and zone_id == "pithampur-sector-1-2-3":
         zone_id = "pithampur-pharma-sez"
 
+    parsed_count = sum(
+        1 for flag in (matched_location, matched_sector, capex_cr is not None, acres is not None, workers is not None) if flag
+    )
     eff_acres = acres if acres is not None else 3.0
     eff_capex = capex_cr if capex_cr is not None else 10.0
     eff_workers = workers if workers is not None else 60
-    clean_prompt = (
+    structured_summary = (
         f"Set up a {sector} unit near {location} ({district} district, MP), "
         f"{eff_acres:g} acres, INR {eff_capex:g} Cr CapEx, {eff_workers} workers."
     )
@@ -135,7 +153,9 @@ def parse_hinglish_setup(transcript: str) -> dict[str, Any]:
         "acres": acres,
         "capex_cr": capex_cr,
         "workers": workers,
-        "clean_prompt": clean_prompt,
+        "parsed_fields_count": parsed_count,
+        "structured_summary": structured_summary if parsed_count >= 2 else text,
+        "clean_prompt": text,
     }
 
 
@@ -143,6 +163,7 @@ def _build_multipart_body(
     audio_bytes: bytes,
     content_type: str,
     model_name: str,
+    model_field: str = "model",
 ) -> tuple[bytes, str]:
     clean_ct = (content_type or "audio/webm").split(";")[0].strip().lower()
     ext = _MIME_EXT_MAP.get(clean_ct, "webm")
@@ -158,7 +179,12 @@ def _build_multipart_body(
         + audio_bytes
         + b"\r\n"
     ]
-    for field_name, field_val in (("model", model_name), ("response_format", "json")):
+    extra_fields: tuple[tuple[str, str], ...] = (
+        ((model_field, model_name), ("response_format", "json"))
+        if model_field == "model"
+        else ((model_field, model_name),)
+    )
+    for field_name, field_val in extra_fields:
         parts.append(
             (
                 f"--{boundary}\r\n"
@@ -168,6 +194,45 @@ def _build_multipart_body(
         )
     parts.append(f"--{boundary}--\r\n".encode("utf-8"))
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
+
+
+def _call_elevenlabs_stt(audio_bytes: bytes, content_type: str) -> tuple[str, str, str | None]:
+    """Call ElevenLabs Speech-to-Text (/v1/speech-to-text, Scribe v2/v1); return (text, source, error_msg)."""
+    api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not api_key:
+        return "", "unconfigured", "ELEVENLABS_API_KEY is not configured."
+
+    last_err = "ElevenLabs transcription failed."
+    for model_name in ELEVENLABS_STT_MODELS:
+        body, ct_header = _build_multipart_body(
+            audio_bytes, content_type, model_name, model_field="model_id"
+        )
+        req = urllib.request.Request(
+            ELEVENLABS_STT_URL,
+            data=body,
+            method="POST",
+            headers={
+                "xi-api-key": api_key,
+                "Content-Type": ct_header,
+                "User-Agent": "UDYOG-OS/0.2",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=22, context=tls_context()) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            text = _strip_audio_artifacts(str(payload.get("text") or ""))
+            if not text:
+                return "", f"elevenlabs:{model_name}", "No clear speech detected — speak closer to your mic and try again."
+            return text, f"elevenlabs:{model_name}", None
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:200]
+            log.warning("ElevenLabs STT HTTP %s (%s): %s", exc.code, model_name, detail)
+            last_err = f"ElevenLabs STT HTTP {exc.code}."
+        except (OSError, http.client.HTTPException, ValueError) as exc:
+            log.warning("ElevenLabs STT failed (%s): %s", model_name, exc)
+            last_err = f"Could not reach ElevenLabs STT: {exc}"
+
+    return "", "elevenlabs_error", last_err
 
 
 def _call_whisper(audio_bytes: bytes, content_type: str) -> tuple[str, str, str | None]:
@@ -195,9 +260,9 @@ def _call_whisper(audio_bytes: bytes, content_type: str) -> tuple[str, str, str 
         try:
             with urllib.request.urlopen(req, timeout=20, context=tls_context()) as resp:
                 payload = json.loads(resp.read().decode("utf-8"))
-            text = str(payload.get("text") or "").strip()
+            text = _strip_audio_artifacts(str(payload.get("text") or ""))
             if not text:
-                return "", f"whisper:{model_name}", "Whisper returned an empty transcript."
+                return "", f"whisper:{model_name}", "No clear speech detected — speak closer to your mic and try again."
             return text, f"whisper:{model_name}", None
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")[:200]
@@ -216,9 +281,9 @@ def transcribe_and_extract(
     mode: str = "setup",
     text_override: str = "",
 ) -> dict[str, Any]:
-    """Transcribe audio (or accept text override) and extract setup or shop-floor fields."""
+    """Transcribe audio via ElevenLabs Scribe (primary) or Whisper (fallback) and extract setup or shop-floor fields."""
     norm_mode = "shopfloor" if "shop" in (mode or "").lower() else "setup"
-    override = (text_override or "").strip()
+    override = _strip_audio_artifacts(text_override or "")
 
     if override:
         transcript = override
@@ -234,7 +299,22 @@ def transcribe_and_extract(
                 "extracted": {},
                 "clean_prompt": "",
             }
-        transcript, voice_source, err = _call_whisper(audio_bytes, content_type)
+        transcript = ""
+        voice_source = "unconfigured"
+        err: str | None = "No speech transcription provider configured (set ELEVENLABS_API_KEY or OPENAI_API_KEY)."
+
+        if os.getenv("ELEVENLABS_API_KEY", "").strip():
+            transcript, voice_source, err = _call_elevenlabs_stt(audio_bytes, content_type)
+
+        if err and os.getenv("OPENAI_API_KEY", "").strip():
+            # Keep Whisper fallback when ElevenLabs fails, times out, or isn't configured.
+            w_text, w_source, w_err = _call_whisper(audio_bytes, content_type)
+            if not w_err and w_text:
+                transcript, voice_source, err = w_text, w_source, None
+            else:
+                voice_source = w_source
+                err = w_err or err
+
         if err:
             return {
                 "error": err,

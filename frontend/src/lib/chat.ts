@@ -174,6 +174,24 @@ export interface WarehouseYieldCard {
   demand_drivers: string[];
 }
 
+export interface SubsidyBreakdownItem {
+  id: string;
+  name: string;
+  basis: string;
+  formula: string;
+  amount_cr: number;
+  category?: string;
+}
+
+export interface CandidateSubsidyBreakdown {
+  policy_framework: string;
+  investment_tier: string;
+  efci_eligible_cr: number;
+  sector_multiplier: number;
+  net_capex_cr: number;
+  items: SubsidyBreakdownItem[];
+}
+
 export interface ArbitrageDebateCard {
   kind: "arbitrage_debate";
   inputs: {
@@ -183,6 +201,7 @@ export interface ArbitrageDebateCard {
     workers: number;
     raw_material_origin: string;
     customer_region: string;
+    plant_type?: string;
   };
   recommended_zone_id: string;
   recommended_zone_name: string;
@@ -194,11 +213,13 @@ export interface ArbitrageDebateCard {
     district: string;
     tier: string;
     incentive_5yr_cr: number;
+    subsidy_breakdown?: CandidateSubsidyBreakdown;
     land_cost_cr: number;
     annual_freight_cr: number;
     freight_5yr_cr: number;
     net_5yr_value_cr: number;
     zld_required: boolean;
+    cetp_connected?: boolean;
     verdict: string;
   }[];
   strategist_claim: string;

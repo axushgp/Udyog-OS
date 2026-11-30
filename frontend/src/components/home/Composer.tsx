@@ -39,13 +39,18 @@ export function Composer({ onSend, busy, variant, initial = "", example, inputRe
   const voice = useHinglishRecorder({
     mode: "setup",
     onResult: (res) => {
-      const clean = (res.extracted?.clean_prompt || res.transcript || "").trim().slice(0, MAX);
-      if (clean) {
-        setText(clean);
-        setVoiceHint("Heard Hinglish brief — press Enter to run");
+      const spoken = (res.transcript || res.extracted?.clean_prompt || "").trim().slice(0, MAX);
+      if (spoken) {
+        setText(spoken);
+        const engineLabel = res.voice_source?.startsWith("elevenlabs")
+          ? "Heard via ElevenLabs Scribe — press Enter to run"
+          : res.voice_source === "text_override"
+            ? "Loaded sample brief — press Enter to run"
+            : "Heard voice brief — press Enter to run";
+        setVoiceHint(engineLabel);
         requestAnimationFrame(() => own.current?.focus());
       } else {
-        setVoiceHint("Could not extract brief — please try again.");
+        setVoiceHint("Could not detect speech — please speak again or type.");
       }
     },
   });
@@ -98,7 +103,13 @@ export function Composer({ onSend, busy, variant, initial = "", example, inputRe
             {voice.status === "recording" && (
               <>
                 <span className="size-2 animate-pulse rounded-full bg-broken" aria-hidden />
-                <span className="font-medium text-broken">Listening in Hinglish / English — tap mic to finish</span>
+                <span className="font-medium text-broken">Listening (ElevenLabs STT) — tap mic to finish</span>
+                <span className="inline-block h-1.5 w-12 overflow-hidden rounded-full bg-paper-2" aria-hidden>
+                  <span
+                    className="block h-full rounded-full bg-broken transition-[width] duration-75"
+                    style={{ width: `${Math.max(12, Math.round(voice.audioLevel * 100))}%` }}
+                  />
+                </span>
               </>
             )}
             {voice.status === "transcribing" && (

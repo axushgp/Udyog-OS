@@ -2,6 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, Mic, Sparkles, Square, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { createWorkspace, runWorkspaceAnalysis, type WorkspaceDetail } from "../../lib/os";
+import { resolvePlantTypesForSector } from "../../lib/sectors";
 import { cn } from "../../lib/ui";
 import { useHinglishRecorder } from "../../lib/voice";
 
@@ -33,6 +34,7 @@ export function NewPlantModal({
 }) {
   const [name, setName] = useState("");
   const [sector, setSector] = useState("Packaging & Corrugated Boxes");
+  const [plantType, setPlantType] = useState(resolvePlantTypesForSector("Packaging & Corrugated Boxes")[0].id);
   const [district, setDistrict] = useState("Dewas");
   const [acres, setAcres] = useState("3");
   const [capexCr, setCapexCr] = useState("5");
@@ -43,13 +45,23 @@ export function NewPlantModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const sectorPlantTypes = resolvePlantTypesForSector(sector);
+
+  const handleSectorChange = (nextSector: string) => {
+    setSector(nextSector);
+    const nextTypes = resolvePlantTypesForSector(nextSector);
+    if (nextTypes[0]) setPlantType(nextTypes[0].id);
+  };
+
   const voice = useHinglishRecorder({
     mode: "setup",
     onResult: (res) => {
       setHeardTranscript(res.transcript || res.extracted?.clean_prompt || null);
       const ex = res.extracted ?? {};
-      if (ex.sector) setSector(ex.sector);
-      if (ex.district) setDistrict(ex.district);
+      if (ex.sector && ex.sector_detected !== false) {
+        handleSectorChange(ex.sector);
+      }
+      if (ex.district && ex.location_detected !== false) setDistrict(ex.district);
       if (typeof ex.acres === "number" && ex.acres > 0) setAcres(String(ex.acres));
       if (typeof ex.capex_cr === "number" && ex.capex_cr > 0) setCapexCr(String(ex.capex_cr));
       if (typeof ex.workers === "number" && ex.workers > 0) setWorkers(String(ex.workers));
@@ -57,7 +69,7 @@ export function NewPlantModal({
       if (ex.customer_region) setDestination(ex.customer_region);
       if (ex.name) {
         setName(ex.name);
-      } else if (ex.sector || ex.district) {
+      } else if (ex.sector_detected || ex.location_detected) {
         setName(`${ex.sector ?? sector} Unit — ${ex.district ?? district}`);
       }
     },
@@ -70,6 +82,7 @@ export function NewPlantModal({
     setSubmitError(null);
     try {
       const cleanSector = sector.trim() || "General Manufacturing";
+      const cleanPlantType = plantType.trim() || `${cleanSector} Unit`;
       const cleanDistrict = district.trim() || "Dhar";
       const cleanName = name.trim() || `${cleanSector} Unit (${cleanDistrict})`;
       const created = await createWorkspace({
@@ -81,7 +94,7 @@ export function NewPlantModal({
         workers: Math.max(5, Math.round(Number(workers) || 60)),
         raw_material_origin: origin.trim() || "Mumbai",
         customer_region: destination.trim() || "Delhi NCR",
-        plant_type: `${cleanSector} Unit`,
+        plant_type: cleanPlantType,
       });
       let analyzed = created;
       try {
@@ -194,7 +207,7 @@ export function NewPlantModal({
                   list="udyog-sectors"
                   required
                   value={sector}
-                  onChange={(e) => setSector(e.target.value)}
+                  onChange={(e) => handleSectorChange(e.target.value)}
                   className={inputCls}
                 />
                 <datalist id="udyog-sectors">
@@ -202,6 +215,21 @@ export function NewPlantModal({
                     <option key={s} value={s} />
                   ))}
                 </datalist>
+              </label>
+
+              <label className="block text-xs font-medium text-ink-2">
+                Facility / Plant Archetype
+                <select
+                  value={plantType}
+                  onChange={(e) => setPlantType(e.target.value)}
+                  className={inputCls}
+                >
+                  {sectorPlantTypes.map((pt) => (
+                    <option key={pt.id} value={pt.id}>
+                      {pt.id}
+                    </option>
+                  ))}
+                </select>
               </label>
 
               <label className="block text-xs font-medium text-ink-2">

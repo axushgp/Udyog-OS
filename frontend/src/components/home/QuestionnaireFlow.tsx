@@ -3,6 +3,7 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, Building2, Check, Factory, IndianRupee, MapPin, Sparkles, Users } from "lucide-react";
 import { useState } from "react";
+import { QUESTIONNAIRE_SECTORS, resolvePlantTypesForSector } from "../../lib/sectors";
 import { cn } from "../../lib/ui";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -16,24 +17,7 @@ const LOCATIONS = [
   { id: "Mohasa-Babai", label: "Mohasa-Babai (Narmadapuram)", note: "Power & Renewable Park" },
 ];
 
-const SECTORS = [
-  "Auto Components & EV",
-  "Pharmaceuticals",
-  "Food Processing",
-  "Textiles & Apparel",
-  "Grade-A Warehousing",
-  "Electronics & ESDM",
-  "Renewable Equipment",
-  "Specialty Chemicals",
-];
-
-const PLANT_TYPES = [
-  { id: "CNC Machining & Assembly", desc: "Discrete precision manufacturing & OEM supply" },
-  { id: "Formulation / Cleanroom Unit", desc: "Controlled environment pharma or food unit" },
-  { id: "Process Manufacturing Plant", desc: "Continuous batch processing with ETP/CETP" },
-  { id: "Grade-A Warehouse & Cold Chain", desc: "3PL distribution, ambient or temperature-controlled" },
-  { id: "PEB Fabrication & Assembly", desc: "Heavy structural or modular assembly shed" },
-];
+const SECTORS = QUESTIONNAIRE_SECTORS;
 
 const EMPLOYMENT_PRESETS = [35, 75, 150, 300, 600, 1000];
 
@@ -58,10 +42,33 @@ export function QuestionnaireFlow({
   const [step, setStep] = useState(0);
   const [location, setLocation] = useState("Pithampur");
   const [customLocation, setCustomLocation] = useState("");
-  const [sector, setSector] = useState("Auto Components & EV");
-  const [plantType, setPlantType] = useState("CNC Machining & Assembly");
-  const [capexCr, setCapexCr] = useState(45);
-  const [employment, setEmployment] = useState(150);
+  const [sector, setSector] = useState<string>(SECTORS[0]);
+  const availablePlantTypes = resolvePlantTypesForSector(sector);
+  const [plantType, setPlantType] = useState<string>(resolvePlantTypesForSector(SECTORS[0])[0].id);
+  const [capexCr, setCapexCr] = useState<number>(resolvePlantTypesForSector(SECTORS[0])[0].defaultCapexCr);
+  const [employment, setEmployment] = useState<number>(resolvePlantTypesForSector(SECTORS[0])[0].defaultJobs);
+  const [editedCapex, setEditedCapex] = useState(false);
+  const [editedJobs, setEditedJobs] = useState(false);
+
+  const handleSelectSector = (nextSector: string) => {
+    setSector(nextSector);
+    const matching = resolvePlantTypesForSector(nextSector);
+    const primary = matching[0];
+    if (primary) {
+      setPlantType(primary.id);
+      if (!editedCapex) setCapexCr(primary.defaultCapexCr);
+      if (!editedJobs) setEmployment(primary.defaultJobs);
+    }
+  };
+
+  const handleSelectPlantType = (ptId: string) => {
+    setPlantType(ptId);
+    const hit = availablePlantTypes.find((p) => p.id === ptId);
+    if (hit) {
+      if (!editedCapex) setCapexCr(hit.defaultCapexCr);
+      if (!editedJobs) setEmployment(hit.defaultJobs);
+    }
+  };
 
   const effectiveLocation = customLocation.trim() || location;
   const tier = capexCr >= 100 ? "Mega" : capexCr >= 50 ? "Large" : "MSME";
@@ -171,7 +178,7 @@ export function QuestionnaireFlow({
                       <button
                         key={sec}
                         type="button"
-                        onClick={() => setSector(sec)}
+                        onClick={() => handleSelectSector(sec)}
                         className={cn(
                           "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
                           selected
@@ -189,28 +196,40 @@ export function QuestionnaireFlow({
 
             {step === 2 && (
               <div>
-                <h3 className="serif text-2xl text-ink">What type of facility?</h3>
-                <p className="mt-1 text-sm text-muted">Used to model PEB specs, CETP/ZLD requirements, and local EPC vendors.</p>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="serif text-2xl text-ink">What type of facility?</h3>
+                  <span className="rounded-full bg-wash px-3 py-0.5 text-xs font-semibold text-brand">
+                    {sector} archetypes
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  Options adapt dynamically to your chosen sector — driving PEB/cleanroom layout, CPCB ZLD norms, and vendor matching.
+                </p>
                 <div className="mt-4 grid gap-2.5">
-                  {PLANT_TYPES.map((pt) => {
+                  {availablePlantTypes.map((pt) => {
                     const selected = plantType === pt.id;
                     return (
                       <button
                         key={pt.id}
                         type="button"
-                        onClick={() => setPlantType(pt.id)}
+                        onClick={() => handleSelectPlantType(pt.id)}
                         className={cn(
-                          "flex items-center justify-between rounded-2xl border px-4 py-3 text-left transition-colors",
+                          "flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors",
                           selected
                             ? "border-brand bg-wash/60 text-ink"
                             : "border-rule/80 bg-paper/40 text-ink-2 hover:border-brand/40",
                         )}
                       >
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-sm font-semibold">{pt.id}</p>
                           <p className="text-xs text-muted">{pt.desc}</p>
                         </div>
-                        {selected && <Check className="size-4 shrink-0 text-brand" aria-hidden />}
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="hidden rounded-full bg-paper-2 px-2 py-0.5 font-mono text-[10.5px] text-ink-2 sm:inline">
+                            ~₹{pt.defaultCapexCr} Cr · {pt.defaultJobs} jobs
+                          </span>
+                          {selected && <Check className="size-4 shrink-0 text-brand" aria-hidden />}
+                        </div>
                       </button>
                     );
                   })}
@@ -221,7 +240,7 @@ export function QuestionnaireFlow({
             {step === 3 && (
               <div>
                 <h3 className="serif text-2xl text-ink">Estimated Fixed Capex</h3>
-                <p className="mt-1 text-sm text-muted">Determines MP Industrial Policy 2021 subsidy slab and clearance fast-track tier.</p>
+                <p className="mt-1 text-sm text-muted">Determines MP MSME Development Policy 2025 &amp; IPP 2025 subsidy slab and clearance fast-track tier.</p>
                 <div className="mt-6 rounded-2xl border border-rule/80 bg-paper/50 p-5">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="serif tnum text-4xl text-brand">INR {capexCr} Cr</span>
@@ -233,7 +252,10 @@ export function QuestionnaireFlow({
                     max={250}
                     step={1}
                     value={capexCr}
-                    onChange={(e) => setCapexCr(Number(e.target.value))}
+                    onChange={(e) => {
+                      setEditedCapex(true);
+                      setCapexCr(Number(e.target.value));
+                    }}
                     aria-label="Capex in INR Crores"
                     className="mt-5 w-full accent-[var(--color-brand)]"
                   />
@@ -256,7 +278,10 @@ export function QuestionnaireFlow({
                     <button
                       key={n}
                       type="button"
-                      onClick={() => setEmployment(n)}
+                      onClick={() => {
+                        setEditedJobs(true);
+                        setEmployment(n);
+                      }}
                       className={cn(
                         "tnum rounded-full border px-4 py-2 font-mono text-sm font-medium transition-colors",
                         employment === n

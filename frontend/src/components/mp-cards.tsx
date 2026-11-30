@@ -14,6 +14,7 @@ import {
   FileText,
   Flame,
   IndianRupee,
+  Info,
   Leaf,
   MapPin,
   MessageCircle,
@@ -28,7 +29,8 @@ import {
   Warehouse,
   X,
 } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type {
   ArbitrageDebateCard as ArbitrageDebateData,
   ClearancePipelineCard as ClearancePipelineData,
@@ -1138,8 +1140,144 @@ export function WarehouseYieldCard({ card }: { card: WarehouseYieldData }) {
 // ---------------------------------------------------------------------------
 const fmtCr = (v: number) => `${v >= 0 ? "" : "-"}₹ ${Math.abs(v).toFixed(2)} Cr`;
 
+type ArbitrageCandidate = ArbitrageDebateData["candidates"][number];
+
+function SubsidyPopupContent({
+  candidate,
+  onClose,
+}: {
+  candidate: ArbitrageCandidate;
+  onClose: () => void;
+}) {
+  const bd = candidate.subsidy_breakdown;
+  const items = bd?.items ?? [];
+  return (
+    <div className="space-y-2.5 text-left">
+      <div className="flex items-start justify-between gap-2 border-b border-rule/75 pb-2">
+        <div className="min-w-0">
+          <p className="text-[10.5px] font-semibold uppercase tracking-wider text-kept">
+            {candidate.district} · {candidate.tier}
+          </p>
+          <p className="truncate text-xs font-semibold text-ink">{candidate.name}</p>
+          <p className="mt-0.5 text-[10.5px] text-muted">
+            {bd?.policy_framework ?? "MP MSME Development Policy 2025 & IPP 2025"}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close subsidy breakdown"
+          className="grid size-6 shrink-0 place-items-center rounded-full text-muted hover:bg-paper-2 hover:text-ink"
+        >
+          <X className="size-3.5" aria-hidden />
+        </button>
+      </div>
+
+      {bd && (
+        <div className="flex flex-wrap gap-1.5 text-[10.5px]">
+          <span className="rounded-full bg-paper-2 px-2 py-0.5 font-mono text-ink-2">
+            EFCI Base: ₹{bd.efci_eligible_cr.toFixed(2)} Cr
+          </span>
+          <span className="rounded-full bg-wash px-2 py-0.5 font-mono text-brand">
+            Multiplier: {bd.sector_multiplier.toFixed(2)}x
+          </span>
+          <span className="rounded-full bg-kept-soft px-2 py-0.5 font-mono text-kept">
+            Net CapEx: ₹{bd.net_capex_cr.toFixed(2)} Cr
+          </span>
+        </div>
+      )}
+
+      {items.length > 0 ? (
+        <ul className="max-h-60 divide-y divide-rule/60 overflow-y-auto pr-0.5 text-[11px]">
+          {items.map((it) => (
+            <li key={it.id || it.name} className="flex items-start justify-between gap-3 py-1.5 first:pt-0 last:pb-0">
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">{it.name}</p>
+                <p className="mt-0.5 text-[10.5px] leading-snug text-muted">
+                  {it.basis ? `Applied on: ${it.basis}` : ""}
+                  {it.basis && it.formula ? " · " : ""}
+                  {it.formula}
+                </p>
+              </div>
+              <Mono className="tnum shrink-0 font-semibold text-kept">
+                +₹ {it.amount_cr.toFixed(2)} Cr
+              </Mono>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[11px] leading-relaxed text-muted">
+          Total eligible 5-year relief is ₹{Math.abs(candidate.incentive_5yr_cr).toFixed(2)} Cr (Capital IPA + Power + Stamp Duty + Interest Subvention). Click &ldquo;Run Arbitrage Agents&rdquo; to refresh itemized lines.
+        </p>
+      )}
+
+      <div className="flex items-center justify-between border-t border-rule/75 pt-2 text-xs font-semibold">
+        <span className="text-ink-2">Total 5-Yr Subsidies Applied</span>
+        <Mono className="tnum text-kept">+₹ {Math.abs(candidate.incentive_5yr_cr).toFixed(2)} Cr</Mono>
+      </div>
+    </div>
+  );
+}
+
 export function ArbitrageDebateCard({ card, className }: { card: ArbitrageDebateData; className?: string }) {
   const adv = Number(card.net_5yr_npv_advantage_cr ?? 0);
+  const [popupState, setPopupState] = useState<{
+    candidate: ArbitrageCandidate;
+    top: number;
+    left: number;
+    pinned: boolean;
+  } | null>(null);
+  const popupRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const scheduleClose = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setPopupState((prev) => (prev && !prev.pinned ? null : prev));
+    }, 180);
+  };
+
+  const openPopupForTrigger = (el: HTMLElement, candidate: ArbitrageCandidate, pinned: boolean) => {
+    clearCloseTimer();
+    const rect = el.getBoundingClientRect();
+    const boxW = Math.min(370, window.innerWidth - 24);
+    const estH = 310;
+    const left = Math.min(Math.max(12, rect.left + rect.width / 2 - boxW / 2), window.innerWidth - boxW - 12);
+    const showAbove = rect.bottom + estH + 14 > window.innerHeight && rect.top > estH;
+    const top = showAbove ? Math.max(12, rect.top - estH - 8) : Math.min(window.innerHeight - 16, rect.bottom + 8);
+    setPopupState({ candidate, top, left, pinned });
+  };
+
+  useEffect(() => {
+    if (!popupState) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPopupState(null);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (popupRef.current && e.target instanceof Node && !popupRef.current.contains(e.target)) {
+        setPopupState(null);
+      }
+    };
+    const onScroll = () => setPopupState(null);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [popupState]);
+
+  useEffect(() => () => clearCloseTimer(), []);
+
   return (
     <MPFrame
       label="Multi-Agent Site & Subsidy Arbitrage"
@@ -1205,7 +1343,31 @@ export function ArbitrageDebateCard({ card, className }: { card: ArbitrageDebate
                       </p>
                     </td>
                     <td className="tnum whitespace-nowrap px-3 py-3.5 text-right font-mono text-xs font-semibold text-kept">
-                      +₹ {Math.abs(c.incentive_5yr_cr).toFixed(2)} Cr
+                      <button
+                        type="button"
+                        onMouseEnter={(e) => {
+                          if (!popupState?.pinned) openPopupForTrigger(e.currentTarget, c, false);
+                        }}
+                        onMouseLeave={scheduleClose}
+                        onFocus={(e) => {
+                          if (!popupState?.pinned) openPopupForTrigger(e.currentTarget, c, false);
+                        }}
+                        onBlur={scheduleClose}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (popupState?.pinned && popupState.candidate.zone_id === c.zone_id) {
+                            setPopupState(null);
+                          } else {
+                            openPopupForTrigger(e.currentTarget, c, true);
+                          }
+                        }}
+                        aria-label={`View subsidy breakdown for ${c.district}`}
+                        aria-expanded={popupState?.candidate.zone_id === c.zone_id}
+                        className="inline-flex items-center gap-1 rounded-full border border-kept/35 bg-kept-soft/70 px-2.5 py-1 font-mono text-xs font-semibold text-kept underline-offset-2 transition hover:bg-kept hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-kept"
+                      >
+                        <span>+₹ {Math.abs(c.incentive_5yr_cr).toFixed(2)} Cr</span>
+                        <Info className="size-3 shrink-0" aria-hidden />
+                      </button>
                     </td>
                     <td className="tnum whitespace-nowrap px-3 py-3.5 text-right font-mono text-xs text-ink-2">
                       -₹ {Math.abs(c.land_cost_cr).toFixed(2)} Cr
@@ -1285,6 +1447,29 @@ export function ArbitrageDebateCard({ card, className }: { card: ArbitrageDebate
           )}
         </div>
       </div>
+
+      {popupState &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popupRef}
+            role="dialog"
+            aria-label={`Subsidy breakdown for ${popupState.candidate.district}`}
+            onMouseEnter={clearCloseTimer}
+            onMouseLeave={scheduleClose}
+            style={{
+              position: "fixed",
+              top: popupState.top,
+              left: popupState.left,
+              width: "min(370px, calc(100vw - 24px))",
+              zIndex: 80,
+            }}
+            className="rounded-2xl border border-kept/35 bg-card p-4 shadow-[var(--shadow-float)] ring-1 ring-ink/5 backdrop-blur-md"
+          >
+            <SubsidyPopupContent candidate={popupState.candidate} onClose={() => setPopupState(null)} />
+          </div>,
+          document.body,
+        )}
     </MPFrame>
   );
 }

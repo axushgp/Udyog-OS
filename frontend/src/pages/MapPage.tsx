@@ -1,9 +1,9 @@
 import type { Layer } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import { ArcLayer, GeoJsonLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { ArcLayer, GeoJsonLayer, PathLayer, PolygonLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { AnimatePresence, motion, useDragControls, useReducedMotion, type PanInfo } from "motion/react";
 import { ArrowRight, Box, Factory, MessageCircleQuestion, Route, WifiOff, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import MapGL, { NavigationControl, useControl, type MapRef } from "react-map-gl/maplibre";
 import { setWorkerUrl, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
@@ -53,10 +53,76 @@ const INDORE_MALWA_CENTER = { longitude: 75.8577, latitude: 22.7196, zoom: 8.2, 
 
 const BASE_STYLE = "https://tiles.openfreemap.org/styles/positron";
 let baseStyle: Promise<StyleSpecification> | null = null;
-function loadBaseStyle() {
-  baseStyle ??= fetch(BASE_STYLE).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
-    .catch((e) => { baseStyle = null; throw e; });
+function loadBaseStyle(): Promise<StyleSpecification> {
+  if (!baseStyle) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 3500) : null;
+    baseStyle = fetch(BASE_STYLE, controller ? { signal: controller.signal } : undefined)
+      .then((r) => {
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<StyleSpecification>;
+      })
+      .finally(() => {
+        if (timer !== null) window.clearTimeout(timer);
+      })
+      .catch((e) => {
+        baseStyle = null;
+        throw e;
+      });
+  }
   return baseStyle;
+}
+
+const OSM_RASTER_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    osm: {
+      type: "raster",
+      tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      tileSize: 256,
+      attribution: "© OpenStreetMap contributors",
+    },
+  },
+  layers: [
+    { id: "background", type: "background", paint: { "background-color": "#f6efe2" } },
+    { id: "osm-tiles", type: "raster", source: "osm", paint: { "raster-opacity": 0.85, "raster-saturation": -0.35 } },
+  ],
+};
+
+// Always-available MP highway spines & anchor cities so the map renders meaningful geography even before/without remote vector tiles.
+const MP_HIGHWAY_CORRIDORS: { name: string; path: [number, number][] }[] = [
+  { name: "AB Road / NH-52 Spine (Indore–Dewas–Gwalior)", path: [[75.64, 22.61], [75.86, 22.72], [76.05, 22.97], [77.15, 24.45], [78.18, 26.22]] },
+  { name: "Indore–Bhopal Industrial Corridor (NH-47/86)", path: [[75.86, 22.72], [76.05, 22.97], [76.72, 23.02], [77.08, 23.20], [77.41, 23.26], [77.52, 23.10]] },
+  { name: "DMIC Pithampur–Ujjain–Ratlam Belt", path: [[75.64, 22.62], [75.78, 23.18], [75.04, 23.33]] },
+  { name: "Bhopal–Mandideep–Mohasa–Itarsi Belt (NH-46)", path: [[77.41, 23.26], [77.52, 23.10], [77.72, 22.75], [77.95, 22.72], [77.76, 22.61]] },
+];
+
+const MP_ANCHOR_CITIES: { name: string; lng: number; lat: number }[] = [
+  { name: "Indore", lng: 75.8577, lat: 22.7196 },
+  { name: "Bhopal", lng: 77.4126, lat: 23.2599 },
+  { name: "Ujjain", lng: 75.7849, lat: 23.1765 },
+  { name: "Dewas", lng: 76.0534, lat: 22.9676 },
+  { name: "Narmadapuram", lng: 77.7248, lat: 22.7485 },
+];
+
+function hasWebGLSupport(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    const c = document.createElement("canvas");
+    return Boolean(c.getContext("webgl2") || c.getContext("webgl") || c.getContext("experimental-webgl"));
+  } catch {
+    return false;
+  }
+}
+
+class MapErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 type Palette = Record<"land" | "residential" | "park" | "water" | "waterway" | "building" | "buildingLine" | "road" | "casing" | "minor"
@@ -183,6 +249,8 @@ export default function MapPage() {
   const [expanded, setExpanded] = useState(false);
   const [tilesFailed, setTilesFailed] = useState(false);
   const [base, setBase] = useState<StyleSpecification | null>(null);
+  const [useOsmRaster, setUseOsmRaster] = useState(false);
+  const [webglOk] = useState(() => hasWebGLSupport());
   const [revealed, setRevealed] = useState(false);
 
   useTitle("MP Industrial Zones Map");
@@ -225,11 +293,33 @@ export default function MapPage() {
     return () => { cancelled = true; };
   }, []);
 
-  const mapStyle = useMemo(() => (base ? themedStyle(base, PALETTE) : plainStyle(PALETTE)), [base]);
-  useEffect(() => { loadBaseStyle().then(setBase).catch(() => setTilesFailed(true)); }, []);
+  const mapStyle = useMemo(
+    () => (base ? themedStyle(base, PALETTE) : useOsmRaster ? OSM_RASTER_STYLE : plainStyle(PALETTE)),
+    [base, useOsmRaster],
+  );
+  useEffect(() => {
+    let active = true;
+    loadBaseStyle()
+      .then((s) => {
+        if (active) setBase(s);
+      })
+      .catch(() => {
+        if (active) {
+          setUseOsmRaster(true);
+          setTilesFailed(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useLayoutEffect(() => {
-    const fit = () => mainRef.current && setHeight(innerHeight - mainRef.current.getBoundingClientRect().top - scrollY);
+    const fit = () => {
+      if (!mainRef.current) return;
+      const top = mainRef.current.getBoundingClientRect().top;
+      setHeight(Math.max(460, Math.round(innerHeight - top)));
+    };
     fit();
     addEventListener("resize", fit);
     return () => removeEventListener("resize", fit);
@@ -351,6 +441,25 @@ export default function MapPage() {
   }, [zones, searchParams]);
 
   const layers: Layer[] = useMemo(() => [
+    new PathLayer<{ name: string; path: [number, number][] }>({
+      id: "mp-offline-highways",
+      data: MP_HIGHWAY_CORRIDORS,
+      pickable: false,
+      widthMinPixels: 2,
+      getPath: (d) => d.path,
+      getColor: [215, 195, 165, 190],
+      getWidth: 2,
+      widthUnits: "pixels",
+    }),
+    new ScatterplotLayer<{ name: string; lng: number; lat: number }>({
+      id: "mp-anchor-cities",
+      data: MP_ANCHOR_CITIES,
+      pickable: false,
+      radiusUnits: "pixels",
+      getPosition: (c) => [c.lng, c.lat],
+      getRadius: 4,
+      getFillColor: [63, 53, 85, 150],
+    }),
     ...(showCorridors
       ? [
           new ArcLayer<CorridorArc>({
@@ -458,12 +567,21 @@ export default function MapPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [geojson, selected, colors, zones, showCorridors, corridorArcs, logisticsNodes, showTwin3D, twinBlocks]);
 
-  const ready = !!base || tilesFailed;
   useEffect(() => {
-    if (!ready || revealed) return;
-    const t = setTimeout(() => setRevealed(true), 2000);
+    if (revealed) return;
+    const t = setTimeout(() => setRevealed(true), 600);
     return () => clearTimeout(t);
-  }, [ready, revealed]);
+  }, [revealed]);
+
+  // Re-apply pending zone/3D flyTo once map style swaps in or map loads
+  useEffect(() => {
+    if (base && pendingFlyRef.current && mapRef.current) {
+      const pending = pendingFlyRef.current;
+      pendingFlyRef.current = null;
+      requestAnimationFrame(() => flyToZone(pending.zone, pending.zoom3D));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [base]);
 
   const countBy = (c: ZoneCategory) => zones.filter((z) => z.category === c).length;
 
@@ -668,84 +786,127 @@ export default function MapPage() {
     </motion.div>
   );
 
+  const svgFallbackMap = (
+    <div className="relative h-full w-full overflow-hidden bg-[#f6efe2]">
+      <svg viewBox="0 0 1000 560" className="h-full w-full select-none" role="img" aria-label="Madhya Pradesh Industrial Corridors Interactive SVG Map">
+        <defs>
+          <pattern id="mp-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#e4d7c2" strokeWidth="1" />
+          </pattern>
+        </defs>
+        <rect width="1000" height="560" fill="url(#mp-grid)" />
+        {MP_HIGHWAY_CORRIDORS.map((hc) => {
+          const pts = hc.path
+            .map(([lng, lat]) => `${Math.round(((lng - 74.5) / 5.0) * 820 + 90)},${Math.round(((26.6 - lat) / 4.6) * 440 + 60)}`)
+            .join(" ");
+          return <polyline key={hc.name} points={pts} fill="none" stroke="#dcc9a8" strokeWidth="4" strokeLinecap="round" />;
+        })}
+        {shown.map((z) => {
+          const cx = Math.round(((z.lng - 74.5) / 5.0) * 820 + 90);
+          const cy = Math.round(((26.6 - z.lat) / 4.6) * 440 + 60);
+          const isSel = selected?.id === z.id;
+          return (
+            <g key={z.id} className="cursor-pointer" onClick={() => selectZone(z)}>
+              {isSel && <circle cx={cx} cy={cy} r={20} fill="none" stroke="#ff6b35" strokeWidth="3" />}
+              <circle cx={cx} cy={cy} r={11} fill={ZONE_COLORS[z.category]} stroke="#fffdf9" strokeWidth="2.5" />
+              <text x={cx + 15} y={cy + 4} fontSize="12" fontWeight="600" fill="#1c1530">
+                {z.name.split("(")[0].trim()}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <p className="glass absolute right-4 top-3 z-10 rounded-xl border border-rule/70 px-3 py-2 text-xs text-ink-2">
+        2D SVG Corridor Mode active (WebGL unavailable in this browser). Click any MPIDC pin to inspect details.
+      </p>
+    </div>
+  );
+
   return (
-    <main ref={mainRef} className="kal-map relative overflow-hidden" style={{ height: height || "calc(100dvh - 6rem)" }}>
-      {!ready && <div aria-hidden className="absolute inset-0 animate-pulse bg-paper-2/70" />}
-      {ready && (
-        <div className={cn("absolute inset-0 transition-opacity duration-700 ease-[var(--ease-out-expo)]", revealed ? "opacity-100" : "opacity-0")}>
-          <MapGL
-            ref={mapRef}
-            initialViewState={INDORE_MALWA_CENTER}
-            maxPitch={60}
-            mapStyle={mapStyle}
-            attributionControl={{ compact: true }}
-            style={{ width: "100%", height: "100%" }}
-            onLoad={(e) => {
-              e.target.once("idle", () => setRevealed(true));
-              if (pendingFlyRef.current) {
-                const pending = pendingFlyRef.current;
-                pendingFlyRef.current = null;
-                requestAnimationFrame(() => flyToZone(pending.zone, pending.zoom3D));
-              }
-            }}
-            onError={() => setTilesFailed(true)}
-            onData={(e) => { if (e.dataType === "source" && "isSourceLoaded" in e && e.isSourceLoaded) setTilesFailed(false); }}
-          >
-            <NavigationControl position="top-right" />
-            <DeckOverlay
-              overlayRef={overlayRef}
-              layers={layers}
-              getTooltip={({ object, layer }: { object?: unknown; layer?: { id?: string } | null }) => {
-                if (!object || typeof object !== "object") return null;
-                let text = "";
-                if (layer?.id === "mp-3d-factory-twin") {
-                  const blk = object as FactoryTwinBlock;
-                  text = `${blk.title} (${blk.elevationM}m)\n${blk.areaSqm.toLocaleString("en-IN")} sq.m · ${blk.spec}`;
-                } else if (layer?.id === "mp-corridor-arcs") {
-                  const arc = object as CorridorArc;
-                  text = `${arc.label}\n${arc.detail}`;
-                } else if (layer?.id === "mp-logistics-nodes") {
-                  const node = object as LogisticsNode;
-                  text = `${node.name} (${node.type})\n${node.notes}`;
-                } else if (layer?.id === "mp-freight-hubs") {
-                  const hub = object as FreightHub;
-                  text = `${hub.name}\n${hub.corridorNote}`;
-                } else if ("properties" in object && (object as ZoneFeature).properties) {
-                  const p = (object as ZoneFeature).properties;
-                  text = [
-                    `${p.name} (${p.category})`,
-                    `Sector: ${p.dominantSector}`,
-                    `Available: ${p.availableArea} · Rate: ${p.landRateRange}`,
-                    `CETP: ${p.cetpStatus}`,
-                  ].join("\n");
+    <main ref={mainRef} className="kal-map relative min-h-[460px] overflow-hidden" style={{ height: height || "calc(100dvh - 6rem)" }}>
+      {!webglOk ? (
+        svgFallbackMap
+      ) : (
+        <MapErrorBoundary fallback={svgFallbackMap}>
+          <div className={cn("absolute inset-0 transition-opacity duration-500 ease-[var(--ease-out-expo)]", revealed ? "opacity-100" : "opacity-95")}>
+            <MapGL
+              ref={mapRef}
+              initialViewState={INDORE_MALWA_CENTER}
+              maxPitch={60}
+              mapStyle={mapStyle}
+              attributionControl={{ compact: true }}
+              style={{ width: "100%", height: "100%" }}
+              onLoad={(e) => {
+                setRevealed(true);
+                e.target.once("idle", () => setRevealed(true));
+                if (pendingFlyRef.current) {
+                  const pending = pendingFlyRef.current;
+                  pendingFlyRef.current = null;
+                  requestAnimationFrame(() => flyToZone(pending.zone, pending.zoom3D));
                 }
-                if (!text) return null;
-                return {
-                  text,
-                  className: "deck-tooltip",
-                  style: {
-                    background: `rgb(${colors.card.join(" ")} / 0.96)`,
-                    color: `rgb(${colors.ink.join(" ")})`,
-                    borderRadius: "14px",
-                    padding: "10px 12px",
-                    font: "500 12px/1.45 'Inter Variable', system-ui, sans-serif",
-                    maxWidth: "300px",
-                    boxShadow: "var(--shadow-float)",
-                    border: "1px solid var(--color-rule)",
-                    backdropFilter: "blur(12px)",
-                    whiteSpace: "pre-line",
-                  },
-                };
               }}
-            />
-          </MapGL>
-        </div>
+              onError={() => {
+                if (!useOsmRaster) setUseOsmRaster(true);
+                else setTilesFailed(true);
+              }}
+              onData={(e) => { if (e.dataType === "source" && "isSourceLoaded" in e && e.isSourceLoaded) setTilesFailed(false); }}
+            >
+              <NavigationControl position="top-right" />
+              <DeckOverlay
+                overlayRef={overlayRef}
+                layers={layers}
+                getTooltip={({ object, layer }: { object?: unknown; layer?: { id?: string } | null }) => {
+                  if (!object || typeof object !== "object") return null;
+                  let text = "";
+                  if (layer?.id === "mp-3d-factory-twin") {
+                    const blk = object as FactoryTwinBlock;
+                    text = `${blk.title} (${blk.elevationM}m)\n${blk.areaSqm.toLocaleString("en-IN")} sq.m · ${blk.spec}`;
+                  } else if (layer?.id === "mp-corridor-arcs") {
+                    const arc = object as CorridorArc;
+                    text = `${arc.label}\n${arc.detail}`;
+                  } else if (layer?.id === "mp-logistics-nodes") {
+                    const node = object as LogisticsNode;
+                    text = `${node.name} (${node.type})\n${node.notes}`;
+                  } else if (layer?.id === "mp-freight-hubs") {
+                    const hub = object as FreightHub;
+                    text = `${hub.name}\n${hub.corridorNote}`;
+                  } else if ("properties" in object && (object as ZoneFeature).properties) {
+                    const p = (object as ZoneFeature).properties;
+                    text = [
+                      `${p.name} (${p.category})`,
+                      `Sector: ${p.dominantSector}`,
+                      `Available: ${p.availableArea} · Rate: ${p.landRateRange}`,
+                      `CETP: ${p.cetpStatus}`,
+                    ].join("\n");
+                  }
+                  if (!text) return null;
+                  return {
+                    text,
+                    className: "deck-tooltip",
+                    style: {
+                      background: `rgb(${colors.card.join(" ")} / 0.96)`,
+                      color: `rgb(${colors.ink.join(" ")})`,
+                      borderRadius: "14px",
+                      padding: "10px 12px",
+                      font: "500 12px/1.45 'Inter Variable', system-ui, sans-serif",
+                      maxWidth: "300px",
+                      boxShadow: "var(--shadow-float)",
+                      border: "1px solid var(--color-rule)",
+                      backdropFilter: "blur(12px)",
+                      whiteSpace: "pre-line",
+                    },
+                  };
+                }}
+              />
+            </MapGL>
+          </div>
+        </MapErrorBoundary>
       )}
 
-      {tilesFailed && (
+      {tilesFailed && webglOk && (
         <p role="status" className="glass absolute right-14 top-3 z-10 flex max-w-xs items-start gap-2 rounded-2xl border border-rule/70 px-4 py-3 text-sm text-ink-2 shadow-[var(--shadow-soft)] max-md:left-3 max-md:max-w-none">
           <WifiOff className="mt-0.5 size-4 shrink-0 text-broken" aria-hidden />
-          Base map tiles are offline. Industrial zone markers and details remain active.
+          Remote base tiles timed out — offline MP highway spine, zone markers, and 3D twins remain active.
         </p>
       )}
 

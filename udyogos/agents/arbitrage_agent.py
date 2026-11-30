@@ -305,8 +305,16 @@ def evaluate_site_arbitrage(
         z_type = str(zone.get("zone_type") or "midc")
         cetp_ok = bool(zone.get("cetp", False))
 
-        _, sub_summary = calculate_subsidies(z_dist, sector, capex_val, workers_val, tier)
+        sub_card, sub_summary = calculate_subsidies(z_dist, sector, capex_val, workers_val, tier)
         incentive_5yr_cr = round(float(sub_summary.get("total_incentive_cr") or 0.0), 2)
+        efci_val = float(sub_summary.get("efci_cr") or sub_card.get("efci_cr") or 0.0)
+        mult_map = (data.subsidies or {}).get("sector_multipliers") or {}
+        sec_slug = sector.strip().lower().replace(" ", "_")
+        sec_mult = 1.0
+        for mk, mv in mult_map.items():
+            if str(mk).lower() in sec_slug or sec_slug in str(mk).lower():
+                sec_mult = float(mv)
+                break
 
         rate_min = float(zone.get("land_rate_min") or 2000.0)
         rate_max = float(zone.get("land_rate_max") or rate_min)
@@ -329,6 +337,24 @@ def evaluate_site_arbitrage(
                 "district": z_dist,
                 "tier": _district_tier_label(z_dist, z_type, data.subsidies),
                 "incentive_5yr_cr": incentive_5yr_cr,
+                "subsidy_breakdown": {
+                    "policy_framework": str(sub_summary.get("policy_framework") or sub_card.get("policy_framework") or "MP MSME Development Policy 2025 & IPP 2025"),
+                    "investment_tier": str(tier),
+                    "efci_eligible_cr": round(efci_val, 2),
+                    "sector_multiplier": round(sec_mult, 2),
+                    "net_capex_cr": round(max(0.0, capex_val - incentive_5yr_cr), 2),
+                    "items": [
+                        {
+                            "id": str(it.get("id") or ""),
+                            "name": str(it.get("name") or ""),
+                            "basis": str(it.get("eligibility_basis") or it.get("basis") or ""),
+                            "formula": str(it.get("disbursement_schedule") or it.get("formula") or ""),
+                            "amount_cr": round(float(it.get("amount_cr") or 0.0), 2),
+                            "category": str(it.get("category") or it.get("id") or ""),
+                        }
+                        for it in (sub_card.get("incentive_items") or [])
+                    ],
+                },
                 "land_cost_cr": land_cost_cr,
                 "annual_freight_cr": annual_freight_cr,
                 "freight_5yr_cr": freight_5yr_cr,

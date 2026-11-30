@@ -519,12 +519,17 @@ export interface RadarResult {
 
 export interface VoiceExtractedSetup {
   clean_prompt?: string;
+  structured_summary?: string;
   name?: string;
   sector?: string;
+  sector_detected?: boolean;
   district?: string;
+  location?: string;
+  location_detected?: boolean;
   acres?: number;
   capex_cr?: number;
   workers?: number;
+  parsed_fields_count?: number;
   raw_material_origin?: string;
   customer_region?: string;
   plant_type?: string;
@@ -542,6 +547,7 @@ export interface VoiceTranscribeResult {
   transcript: string;
   mode: "setup" | "shopfloor";
   source?: string;
+  voice_source?: string;
   stt_provider?: string;
   extracted: VoiceExtractedSetup & VoiceExtractedShopfloor;
 }
@@ -950,6 +956,9 @@ export function parseProjectBriefFromTurn(question: string, reply?: Reply): Crea
   const workersMatch = q.match(/(\d+)\s*(?:workers?|jobs?|employees?|staff|log)\b/i);
   if (workersMatch) workers = Math.max(5, Number(workersMatch[1]));
 
+  const qnaPlantMatch = q.match(/setting up a\s+([^.\n]+?)\s+in the\s+([^.\n]+?)\s+sector/i);
+  const extractedPlantType = qnaPlantMatch?.[1]?.trim();
+
   return {
     name: `${sector} Unit — ${district}`,
     sector,
@@ -960,6 +969,6 @@ export function parseProjectBriefFromTurn(question: string, reply?: Reply): Crea
     workers,
     raw_material_origin: origin,
     customer_region: destination,
-    plant_type: `${sector} Manufacturing Plant`,
+    plant_type: extractedPlantType || `${sector} Manufacturing Plant`,
   };
 }

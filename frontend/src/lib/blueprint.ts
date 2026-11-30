@@ -36,6 +36,7 @@ export interface BlueprintPlantInput {
   id?: string;
   name?: string;
   sector?: string;
+  plant_type?: string;
   acres?: number;
   capex_cr?: number;
   workers?: number;
@@ -175,21 +176,123 @@ export const BLOCK_CATALOG: Record<BlueprintBlockKind, BlueprintCatalogItem> = {
   },
 };
 
-export function sectorBayProfile(sector: string): { shedLabel: string; subLabel: string; heightM: number } {
-  const s = (sector || "").toLowerCase();
-  if (s.includes("pharma")) {
-    return { shedLabel: "WHO-GMP Cleanroom & Blister Block", subLabel: "Class C/D HVAC · Isolator Corridor", heightM: 10.5 };
+export function sectorBayProfile(sector: string, plantType = ""): {
+  archetypeTitle: string;
+  shedLabel: string;
+  subLabel: string;
+  heightM: number;
+} {
+  const s = `${sector || ""} ${plantType || ""}`.toLowerCase();
+  if (s.includes("api") || s.includes("bulk drug")) {
+    return {
+      archetypeTitle: "API Synthesis & MEE ZLD Campus",
+      shedLabel: "Flameproof API Reactor Block",
+      subLabel: "Reactors, Centrifuges & Scrubbers",
+      heightM: 13.0,
+    };
   }
-  if (s.includes("auto") || s.includes("ev")) {
-    return { shedLabel: "CNC, Stamping & Assembly Bays", subLabel: "10T EOT Crane Span · Heavy Slab", heightM: 12.0 };
+  if (s.includes("pharma") || s.includes("formulation") || s.includes("tablet") || s.includes("injectable") || s.includes("cleanroom")) {
+    return {
+      archetypeTitle: "WHO-GMP Cleanroom + GDP Cold Vault",
+      shedLabel: "WHO-GMP Cleanroom & Formulation Suite",
+      subLabel: "Class C/D HVAC · Isolator Corridor",
+      heightM: 10.5,
+    };
   }
-  if (s.includes("warehous") || s.includes("logistics")) {
-    return { shedLabel: "Grade-A High-Bay Racking Shed", subLabel: "FM2 Superflat Floor · 6-Tier Racks", heightM: 13.5 };
+  if (s.includes("cold") || s.includes("iqf")) {
+    return {
+      archetypeTitle: "Multi-Temp Cold Chain (-20°C / +4°C)",
+      shedLabel: "Pre-Cooling, IQF & Grading Bay",
+      subLabel: "Dock Seals · Reefer Pre-Staging",
+      heightM: 11.0,
+    };
   }
-  if (s.includes("box") || s.includes("packag") || s.includes("corrugat")) {
-    return { shedLabel: "Corrugation, Printing & Die-Cut Shed", subLabel: "Reel Store + Automated Slotting", heightM: 10.0 };
+  if (s.includes("warehous") || s.includes("logistics") || s.includes("3pl") || s.includes("icd") || s.includes("asrs")) {
+    return {
+      archetypeTitle: "Grade-A High-Bay Racking & Cross-Dock",
+      shedLabel: "Cross-Dock Sorting & Mezzanine Spine",
+      subLabel: "WMS Dock Marshalling",
+      heightM: 9.5,
+    };
   }
-  return { shedLabel: "PEB Manufacturing & Process Bay", subLabel: "Clear-Span Steel Frame · QA Lab", heightM: 11.5 };
+  if (s.includes("battery") || s.includes("bess") || (s.includes("ev") && s.includes("power"))) {
+    return {
+      archetypeTitle: "EV Battery Pack & BMS Clean Assembly",
+      shedLabel: "Clean-Dry Cell Grading & BMS Bay",
+      subLabel: "Thermal Runaway Shielding · EOL Rig",
+      heightM: 11.5,
+    };
+  }
+  if (s.includes("auto") || s.includes("cnc") || s.includes("stamping") || s.includes("forging") || s.includes("ev")) {
+    return {
+      archetypeTitle: "Auto Stamping, CNC & 10T Crane Spine",
+      shedLabel: "CNC, Tandem Press & Assembly Hall",
+      subLabel: "10T EOT Crane Span · Heavy Slab",
+      heightM: 12.5,
+    };
+  }
+  if (s.includes("electronic") || s.includes("esdm") || s.includes("pcb") || s.includes("semiconductor") || s.includes("inverter")) {
+    return {
+      archetypeTitle: "ESD Positive-Pressure SMT Clean Campus",
+      shedLabel: "ISO Class-7/8 SMT & Box-Build Hall",
+      subLabel: "Static-Controlled HVAC · Burn-In Lab",
+      heightM: 9.5,
+    };
+  }
+  if (s.includes("renew") || s.includes("solar") || s.includes("wind")) {
+    return {
+      archetypeTitle: "Renewable Equipment & Solar PV Line",
+      shedLabel: "Automated Module / Nacelle Assembly Bay",
+      subLabel: "Long Clear-Span Truss · Flash Test",
+      heightM: 12.5,
+    };
+  }
+  if (s.includes("dye") || (s.includes("textile") && s.includes("zld"))) {
+    return {
+      archetypeTitle: "Textile Processing & 4-Stage ZLD Plant",
+      shedLabel: "Dyeing, Stenter & Mercerizing Hall",
+      subLabel: "High-Steam Boiler & Salt Recovery",
+      heightM: 11.0,
+    };
+  }
+  if (s.includes("textile") || s.includes("garment") || s.includes("apparel") || s.includes("weaving")) {
+    return {
+      archetypeTitle: "Apparel / Technical Weaving Daylight Mill",
+      shedLabel: "Cut-Sew / Air-Jet Loom Shed",
+      subLabel: "Sawtooth Daylight Roof · CAD Cutting",
+      heightM: 10.0,
+    };
+  }
+  if (s.includes("food") || s.includes("agro") || s.includes("dairy") || s.includes("mill") || s.includes("beverage")) {
+    return {
+      archetypeTitle: "FSSC Hygienic Food & Biogas Campus",
+      shedLabel: "Stainless Hygienic Process & Packing Hall",
+      subLabel: "CIP Manifold · Positive Airflow",
+      heightM: 10.5,
+    };
+  }
+  if (s.includes("chem") || s.includes("resin") || s.includes("paint") || s.includes("agrochem")) {
+    return {
+      archetypeTitle: "Specialty Chemical Reactor & Dyke Layout",
+      shedLabel: "Segregated Batch Reactor Shed",
+      subLabel: "Flameproof Zone · Vapour Scrubbing",
+      heightM: 12.0,
+    };
+  }
+  if (s.includes("box") || s.includes("packag") || s.includes("corrugat") || s.includes("carton")) {
+    return {
+      archetypeTitle: "Corrugation, Printing & Kraft Reel Plant",
+      shedLabel: "Long-Span Corrugator & Die-Cut Line",
+      subLabel: "High-Speed Slotter + Glue Kitchen",
+      heightM: 10.0,
+    };
+  }
+  return {
+    archetypeTitle: "Modular PEB Manufacturing Campus",
+    shedLabel: "PEB Manufacturing & Process Bay",
+    subLabel: "Clear-Span Steel Frame · QA Lab",
+    heightM: 11.5,
+  };
 }
 
 export function clampBlock(b: CustomBlueprintBlock): CustomBlueprintBlock {
@@ -210,7 +313,9 @@ export function clampBlock(b: CustomBlueprintBlock): CustomBlueprintBlock {
 
 export function createDefaultBlueprint(plant?: BlueprintPlantInput): CustomBlueprintState {
   const sector = plant?.sector || "Manufacturing";
-  const bay = sectorBayProfile(sector);
+  const plantType = plant?.plant_type || "";
+  const combined = `${sector} ${plantType}`.toLowerCase();
+  const bay = sectorBayProfile(sector, plantType);
   const snap = plant?.snapshot;
   const poll = snap?.pollution_assessment;
   const zoneInf = snap?.zone_assessment?.infrastructure;
@@ -221,72 +326,123 @@ export function createDefaultBlueprint(plant?: BlueprintPlantInput): CustomBluep
     (!cetpConnected && (/red|orange/i.test(plant?.cpcb_category || "")));
 
   const powerKva = Math.round(Math.max(125, (Number(plant?.capex_cr) || 20) * 45 + (Number(plant?.workers) || 120) * 1.5));
+  const etpLabel = zldRequired ? "Mandatory ZLD + RO" : "CETP Pre-Treatment";
 
+  // 1. Multi-Chamber Cold Chain / IQF Agro Packhouse
+  if (combined.includes("cold") || combined.includes("iqf")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-wh-chiller", kind: "warehouse", label: "+4°C Chiller Vault", x: 0.02, y: 0.04, w: 0.36, h: 0.44, heightM: 13.5, notes: "PUF insulated +4°C chamber" }),
+        clampBlock({ id: "blk-wh-freezer", kind: "warehouse", label: "-20°C Blast Freezer Bay", x: 0.41, y: 0.04, w: 0.32, h: 0.44, heightM: 14.0, notes: "Deep-freeze racking" }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "Cold Roof Solar PV", x: 0.05, y: 0.12, w: 0.30, h: 0.28, heightM: 2.2 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `Ammonia Comp. & HT (${powerKva} kVA)`, x: 0.76, y: 0.04, w: 0.21, h: 0.34, heightM: 6.5 }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: "Condensate & Wash ETP", x: 0.76, y: 0.41, w: 0.21, h: 0.26, heightM: 5.5 }),
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.02, y: 0.51, w: 0.54, h: 0.23, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "FSSC QC & Dispatch Gate", x: 0.58, y: 0.51, w: 0.16, h: 0.23, heightM: 7.5 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "Insulated Reefer Dock Apron (6 Bays)", x: 0.02, y: 0.77, w: 0.95, h: 0.19, heightM: 4.2 }),
+      ],
+    };
+  }
+
+  // 2. Grade-A Logistics / 3PL / High-Bay Racking / Bonded ICD
+  if (combined.includes("warehous") || combined.includes("logistics") || combined.includes("3pl") || combined.includes("icd") || combined.includes("asrs")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-wh-1", kind: "warehouse", label: "FM2 High-Bay Racking Vault (15m)", x: 0.02, y: 0.04, w: 0.72, h: 0.48, heightM: 15.0, notes: "6-tier narrow-aisle racking" }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "Rooftop Solar PV Array", x: 0.08, y: 0.11, w: 0.56, h: 0.34, heightM: 2.2 }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "WMS Hub & Customs Gate", x: 0.77, y: 0.04, w: 0.20, h: 0.24, heightM: 8.5 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `100% DG + HT (${powerKva} kVA)`, x: 0.77, y: 0.31, w: 0.20, h: 0.22, heightM: 5.5 }),
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.02, y: 0.55, w: 0.72, h: 0.18, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: "Rainwater + STP Recycle", x: 0.77, y: 0.56, w: 0.20, h: 0.17, heightM: 4.5 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "Cross-Dock Leveler Apron (28m Turning)", x: 0.02, y: 0.76, w: 0.95, h: 0.20, heightM: 4.0 }),
+      ],
+    };
+  }
+
+  // 3. API Bulk Drug / Specialty Chemical / Dyeing ZLD (process core + separated solvent/tank warehouse + oversized MEE ZLD)
+  if (combined.includes("api") || combined.includes("bulk drug") || combined.includes("chem") || combined.includes("resin") || combined.includes("paint") || combined.includes("dye")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.02, y: 0.04, w: 0.42, h: 0.65, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "Utility Shed Solar PV", x: 0.05, y: 0.18, w: 0.34, h: 0.26, heightM: 2.2 }),
+        clampBlock({ id: "blk-wh-1", kind: "warehouse", label: "Segregated Solvent & Tank Dyke Store", x: 0.47, y: 0.04, w: 0.25, h: 0.40, heightM: 8.5, notes: "Flameproof PESO dyke containment" }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: "MEE + ATFD Mandatory ZLD Plant", x: 0.75, y: 0.04, w: 0.22, h: 0.46, heightM: 8.0, notes: "Zero Liquid Discharge + OCEMS" }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "QC Instrumental Lab", x: 0.47, y: 0.47, w: 0.25, h: 0.22, heightM: 8.0 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `Boiler, Cooling Tower & HT (${powerKva} kVA)`, x: 0.75, y: 0.53, w: 0.22, h: 0.19, heightM: 6.5 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "Hazmat Tanker & Drum Dispatch Bay", x: 0.02, y: 0.76, w: 0.95, h: 0.20, heightM: 3.8 }),
+      ],
+    };
+  }
+
+  // 4. Pharma Formulation / Cleanroom / Packaging
+  if (combined.includes("pharma") || combined.includes("tablet") || combined.includes("injectable") || combined.includes("cleanroom")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-wh-rm", kind: "warehouse", label: "Quarantine & RM Store", x: 0.02, y: 0.04, w: 0.20, h: 0.66, heightM: 10.5 }),
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.24, y: 0.04, w: 0.45, h: 0.50, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "Cleanroom Rooftop Solar PV", x: 0.27, y: 0.14, w: 0.36, h: 0.28, heightM: 2.2 }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "QC Micro & QA Lab Block", x: 0.24, y: 0.56, w: 0.45, h: 0.15, heightM: 8.5 }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: zldRequired ? "ZLD + Solvent ETP" : "Dedicated Pharma ETP", x: 0.72, y: 0.04, w: 0.25, h: 0.32, heightM: 6.5 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `HVAC Chiller & HT (${powerKva} kVA)`, x: 0.72, y: 0.39, w: 0.25, h: 0.32, heightM: 6.0 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "Sealed GMP Dispatch & Airlock Docks", x: 0.02, y: 0.76, w: 0.95, h: 0.20, heightM: 3.8 }),
+      ],
+    };
+  }
+
+  // 5. Electronics ESDM & Renewable Equipment (ESD Hall + Clean Store + Large Solar + R&D Burn-in)
+  if (combined.includes("electronic") || combined.includes("esdm") || combined.includes("pcb") || combined.includes("solar") || combined.includes("renew")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.02, y: 0.04, w: 0.56, h: 0.52, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "High-Yield Solar PV Roof Array", x: 0.05, y: 0.10, w: 0.48, h: 0.38, heightM: 2.4 }),
+        clampBlock({ id: "blk-wh-1", kind: "warehouse", label: "Dehumidified Component / Glass Vault", x: 0.61, y: 0.04, w: 0.36, h: 0.34, heightM: 11.5 }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "EL Test, Calibration & R&D Block", x: 0.02, y: 0.58, w: 0.36, h: 0.15, heightM: 8.5 }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: "RO / DI Water & E-Waste Bay", x: 0.41, y: 0.58, w: 0.24, h: 0.15, heightM: 5.0 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `Clean Power UPS & HT (${powerKva} kVA)`, x: 0.68, y: 0.41, w: 0.29, h: 0.32, heightM: 5.5 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "ESD Container Loading Apron", x: 0.02, y: 0.77, w: 0.95, h: 0.19, heightM: 3.8 }),
+      ],
+    };
+  }
+
+  // 6. Auto Components & EV / CNC / Stamping (Steel Coil Bay -> Main Press Span -> Dispatch + Heavy HT Sub)
+  if (combined.includes("auto") || combined.includes("ev") || combined.includes("cnc") || combined.includes("stamping") || combined.includes("forging") || combined.includes("battery")) {
+    return {
+      version: 1,
+      gridSnapM: 2,
+      blocks: [
+        clampBlock({ id: "blk-wh-coil", kind: "warehouse", label: "Steel Coil / Cell Raw Store", x: 0.02, y: 0.04, w: 0.22, h: 0.67, heightM: 11.0 }),
+        clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.26, y: 0.04, w: 0.46, h: 0.67, heightM: bay.heightM, notes: bay.subLabel }),
+        clampBlock({ id: "blk-solar-1", kind: "solar", label: "Crane-Roof Solar PV", x: 0.29, y: 0.18, w: 0.38, h: 0.32, heightM: 2.2 }),
+        clampBlock({ id: "blk-admin-1", kind: "admin", label: "QA Metrology", x: 0.50, y: 0.53, w: 0.20, h: 0.16, heightM: 8.0 }),
+        clampBlock({ id: "blk-sub-1", kind: "substation", label: `33/11 kV Press HT (${powerKva} kVA)`, x: 0.75, y: 0.04, w: 0.22, h: 0.36, heightM: 6.5 }),
+        clampBlock({ id: "blk-etp-1", kind: "etp", label: etpLabel, x: 0.75, y: 0.43, w: 0.22, h: 0.28, heightM: 6.0 }),
+        clampBlock({ id: "blk-docks-1", kind: "docks", label: "JIT OEM Trailer Docks", x: 0.02, y: 0.76, w: 0.95, h: 0.20, heightM: 4.0 }),
+      ],
+    };
+  }
+
+  // 7. Food Processing / Milling / Packaging & Corrugated / Textiles & Modular Default
   return {
     version: 1,
     gridSnapM: 2,
     blocks: [
-      clampBlock({
-        id: "blk-shed-1",
-        kind: "shed",
-        label: bay.shedLabel,
-        x: 0.02,
-        y: 0.04,
-        w: 0.61,
-        h: 0.68,
-        heightM: bay.heightM,
-        notes: bay.subLabel,
-      }),
-      clampBlock({
-        id: "blk-solar-1",
-        kind: "solar",
-        label: "Rooftop Solar PV Array",
-        x: 0.05,
-        y: 0.28,
-        w: 0.40,
-        h: 0.38,
-        heightM: 2.2,
-      }),
-      clampBlock({
-        id: "blk-admin-1",
-        kind: "admin",
-        label: "QA & Admin",
-        x: 0.47,
-        y: 0.28,
-        w: 0.14,
-        h: 0.38,
-        heightM: 8.5,
-      }),
-      clampBlock({
-        id: "blk-etp-1",
-        kind: "etp",
-        label: zldRequired ? "Mandatory ZLD + RO" : "CETP Pre-Treatment",
-        x: 0.67,
-        y: 0.04,
-        w: 0.30,
-        h: 0.31,
-        heightM: 6.5,
-      }),
-      clampBlock({
-        id: "blk-sub-1",
-        kind: "substation",
-        label: `33/11 kV HT (${powerKva} kVA)`,
-        x: 0.67,
-        y: 0.40,
-        w: 0.30,
-        h: 0.32,
-        heightM: 5.5,
-      }),
-      clampBlock({
-        id: "blk-docks-1",
-        kind: "docks",
-        label: "Truck Apron & Loading Docks",
-        x: 0.02,
-        y: 0.77,
-        w: 0.95,
-        h: 0.19,
-        heightM: 3.8,
-      }),
+      clampBlock({ id: "blk-wh-1", kind: "warehouse", label: combined.includes("box") || combined.includes("corrugat") ? "Kraft Reel & Carton Store" : "Raw Material & FG Store", x: 0.02, y: 0.04, w: 0.23, h: 0.66, heightM: 11.0 }),
+      clampBlock({ id: "blk-shed-1", kind: "shed", label: bay.shedLabel, x: 0.27, y: 0.04, w: 0.42, h: 0.66, heightM: bay.heightM, notes: bay.subLabel }),
+      clampBlock({ id: "blk-solar-1", kind: "solar", label: "Rooftop Solar PV Array", x: 0.30, y: 0.16, w: 0.34, h: 0.30, heightM: 2.2 }),
+      clampBlock({ id: "blk-admin-1", kind: "admin", label: "QA & Admin", x: 0.53, y: 0.51, w: 0.14, h: 0.17, heightM: 8.5 }),
+      clampBlock({ id: "blk-etp-1", kind: "etp", label: etpLabel, x: 0.72, y: 0.04, w: 0.25, h: 0.31, heightM: 6.5 }),
+      clampBlock({ id: "blk-sub-1", kind: "substation", label: `33/11 kV HT (${powerKva} kVA)`, x: 0.72, y: 0.39, w: 0.25, h: 0.31, heightM: 5.5 }),
+      clampBlock({ id: "blk-docks-1", kind: "docks", label: "Truck Apron & Loading Docks", x: 0.02, y: 0.76, w: 0.95, h: 0.20, heightM: 3.8 }),
     ],
   };
 }
@@ -358,6 +514,7 @@ export function findRoofHost(block: CustomBlueprintBlock, allBlocks: CustomBluep
 
 export interface BlueprintAnalysis {
   dims: PlotDimensions;
+  archetypeTitle: string;
   blockAreaSqm: Record<string, number>;
   rooftopMountedIds: Set<string>;
   mezzanineAdminIds: Set<string>;
@@ -470,6 +627,7 @@ export function analyzeBlueprint(blocks: CustomBlueprintBlock[], plant?: Bluepri
 
   return {
     dims,
+    archetypeTitle: sectorBayProfile(plant?.sector || "", plant?.plant_type || "").archetypeTitle,
     blockAreaSqm,
     rooftopMountedIds,
     mezzanineAdminIds,

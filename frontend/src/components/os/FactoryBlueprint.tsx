@@ -372,8 +372,13 @@ export function FactoryBlueprint({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-brand">
-              <Factory className="size-3.5" aria-hidden /> Interactive Factory Design Studio &amp; MPPCB Twin
+              <Factory className="size-3.5" aria-hidden /> {analysis.archetypeTitle}
             </p>
+            {workspace.plant_type && (
+              <span className="rounded-full bg-wash px-2.5 py-0.5 text-[10.5px] font-semibold text-brand">
+                {workspace.plant_type}
+              </span>
+            )}
             {isCustomSaved && !dirty && (
               <span className="rounded-full bg-kept-soft px-2 py-0.5 text-[10.5px] font-semibold text-kept">
                 Custom Layout Active

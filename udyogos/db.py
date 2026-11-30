@@ -8,12 +8,14 @@ a local SQLite test file.
 
 from __future__ import annotations
 
+import http.client
 import json
 import logging
 import os
 import sqlite3
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -138,20 +140,38 @@ def _sb_request(
         "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Accept": "application/json",
+        "Connection": "close",
         "User-Agent": "UDYOG-OS/0.2",
     }
     if prefer:
         headers["Prefer"] = prefer
 
-    req = urllib.request.Request(endpoint, data=data, method=method, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=12, context=tls_context()) as resp:
-            raw = resp.read().decode("utf-8").strip()
-            return json.loads(raw) if raw else []
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:300]
-        log.error("Supabase HTTP %s on %s %s: %s", exc.code, method, table, detail)
-        raise RuntimeError(f"Supabase error HTTP {exc.code}: {detail}") from None
+    max_attempts = 3 if method.upper() in ("GET", "HEAD", "PATCH", "PUT") else 2
+    last_exc: Exception | None = None
+    for attempt in range(max_attempts):
+        req = urllib.request.Request(endpoint, data=data, method=method, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=12, context=tls_context()) as resp:
+                raw = resp.read().decode("utf-8").strip()
+                return json.loads(raw) if raw else []
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:300]
+            if exc.code in (502, 503, 504) and attempt + 1 < max_attempts:
+                log.warning("Transient Supabase HTTP %s on %s %s (retry %s)", exc.code, method, table, attempt + 1)
+                time.sleep(0.2 * (attempt + 1))
+                last_exc = exc
+                continue
+            log.error("Supabase HTTP %s on %s %s: %s", exc.code, method, table, detail)
+            raise RuntimeError(f"Supabase error HTTP {exc.code}: {detail}") from None
+        except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+            last_exc = exc
+            if attempt + 1 < max_attempts:
+                log.warning("Transient Supabase socket error on %s %s (retry %s): %s", method, table, attempt + 1, exc)
+                time.sleep(0.2 * (attempt + 1))
+                continue
+            log.error("Supabase transport error on %s %s: %s", method, table, exc)
+            raise RuntimeError(f"Supabase network error: {exc}") from None
+    raise RuntimeError(f"Supabase request failed: {last_exc}")
 
 
 def _seed_payloads(now: str) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
