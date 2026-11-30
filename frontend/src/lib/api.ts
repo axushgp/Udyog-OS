@@ -51,11 +51,27 @@ const cache = new Map<string, Promise<unknown>>();
 export const API_BASE: string = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
 export const apiUrl = (path: string) => API_BASE + path;
 
+async function fetchWithColdStartRetry(url: string): Promise<Response> {
+  const maxAttempts = API_BASE ? 3 : 1;
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const r = await fetch(url);
+      if (r.ok || r.status < 502 || attempt === maxAttempts - 1) return r;
+    } catch (e) {
+      lastError = e;
+      if (attempt === maxAttempts - 1) throw e;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+  }
+  throw lastError instanceof Error ? lastError : new Error(`Failed ${url}`);
+}
+
 export function fetchJSON<T>(path: string): Promise<T> {
   if (!cache.has(path)) {
     cache.set(
       path,
-      fetch(apiUrl(path))
+      fetchWithColdStartRetry(apiUrl(path))
         .then((r) => {
           if (!r.ok) throw new Error(`${r.status} ${path}`);
           return r.json();

@@ -109,7 +109,7 @@ if origins := [o.strip() for o in os.getenv("UDYOGOS_CORS", "*").split(",") if o
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-Audio-Mime", "X-Voice-Mode"],
+        allow_headers=["*"],
     )
 
 
@@ -668,6 +668,8 @@ def get_dpi_schemas(ws_id: str) -> dict[str, Any]:
 
 
 def _share_url_for_workspace(request: Request, ws_id: str) -> str:
+    if public_base := os.getenv("UDYOGOS_PUBLIC_WEB_URL", "").strip().rstrip("/"):
+        return f"{public_base}/share/{ws_id}"
     xf_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
     xf_host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
     if xf_host and xf_proto in {"http", "https"}:

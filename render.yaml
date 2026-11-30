@@ -25,5 +25,9 @@ services:
         value: https://tmdpmoqxhhqgaojnoddc.supabase.co
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      - key: MISTRAL_API_KEY
+        sync: false
+      - key: UDYOGOS_PUBLIC_WEB_URL
+        value: https://udyog-os.yashgp12345.workers.dev
       - key: UDYOGOS_CORS
         value: "*"
